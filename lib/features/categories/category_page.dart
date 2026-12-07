@@ -13,10 +13,7 @@ class _CategoryPageState extends State<CategoryPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Category"),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text("Category"), centerTitle: true),
       body: Column(
         children: [
           SingleChildScrollView(
@@ -35,9 +32,7 @@ class _CategoryPageState extends State<CategoryPage> {
             ),
           ),
           const Divider(),
-          Expanded(
-            child: _buildPageContent(),
-          )
+          Expanded(child: _buildPageContent()),
         ],
       ),
     );
@@ -46,7 +41,9 @@ class _CategoryPageState extends State<CategoryPage> {
   Widget _buildTabButton(String title, int index) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        backgroundColor: selectedIndex == index ? Colors.blue : Colors.grey[300],
+        backgroundColor: selectedIndex == index
+            ? Colors.blue
+            : Colors.grey[300],
         foregroundColor: selectedIndex == index ? Colors.white : Colors.black,
       ),
       onPressed: () {
@@ -121,7 +118,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                 setState(() {
                   scheduleList.add({
                     "title": _titleController.text,
-                    "time": _timeController.text
+                    "time": _timeController.text,
                   });
                 });
                 _titleController.clear();
@@ -151,7 +148,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                 );
               },
             ),
-          )
+          ),
         ],
       ),
     );
@@ -266,9 +263,11 @@ class _DietTabState extends State<DietTab> {
                 child: LinearProgressIndicator(
                   value: (_totalCalories / _dailyCalorieGoal).clamp(0.0, 1.0),
                   minHeight: 12,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.deepPurple),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Colors.deepPurple,
+                  ),
                 ),
-              )
+              ),
             ],
           ),
         ),
@@ -351,14 +350,15 @@ class _DietTabState extends State<DietTab> {
                   return ListTile(
                     title: Text(food['name']),
                     subtitle: Text(
-                        "${food['calories']} kcal | P:${food['protein']}g C:${food['carbs']}g F:${food['fat']}g"),
+                      "${food['calories']} kcal | P:${food['protein']}g C:${food['carbs']}g F:${food['fat']}g",
+                    ),
                     trailing: IconButton(
                       icon: const Icon(Icons.close, color: Colors.redAccent),
                       onPressed: () => _deleteFood(index),
                     ),
                   );
                 },
-              )
+              ),
       ],
     );
   }
@@ -435,15 +435,14 @@ class _BmiTabState extends State<BmiTab> {
                 Text(
                   "Your BMI: ${bmiResult!.toStringAsFixed(2)}",
                   style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.bold),
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  status,
-                  style: const TextStyle(fontSize: 18),
-                ),
+                Text(status, style: const TextStyle(fontSize: 18)),
               ],
-            )
+            ),
         ],
       ),
     );

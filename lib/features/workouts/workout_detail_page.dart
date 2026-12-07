@@ -182,8 +182,12 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
                   label: Text(_isRunning ? 'Pause' : 'Start'),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 40, vertical: 16),
-                    backgroundColor: _isResting ? Colors.green : Colors.deepPurple,
+                      horizontal: 40,
+                      vertical: 16,
+                    ),
+                    backgroundColor: _isResting
+                        ? Colors.green
+                        : Colors.deepPurple,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -197,7 +201,9 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
                   label: const Text('Reset'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 30, vertical: 16),
+                      horizontal: 30,
+                      vertical: 16,
+                    ),
                     side: const BorderSide(color: Colors.grey),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
