@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+
 import 'dart:async';
 
 class BoxingTrainerPage extends StatefulWidget {
@@ -27,10 +28,22 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   final String rightBodyPath = "assets/boxing_videos/rightbody.mp4";
 
   final List<Map<String, dynamic>> comboList = [
-    {"name": "Combo 1: Jab → Cross", "moves": ["jab", "cross"]},
-    {"name": "Combo 2: Jab → L Hook", "moves": ["jab", "lefthook"]},
-    {"name": "Combo 3: Cross → R Hook", "moves": ["cross", "righthook"]},
-    {"name": "Combo 4: Jab → Cross → R Hook", "moves": ["jab", "cross", "righthook"]},
+    {
+      "name": "Combo 1: Jab → Cross",
+      "moves": ["jab", "cross"],
+    },
+    {
+      "name": "Combo 2: Jab → L Hook",
+      "moves": ["jab", "lefthook"],
+    },
+    {
+      "name": "Combo 3: Cross → R Hook",
+      "moves": ["cross", "righthook"],
+    },
+    {
+      "name": "Combo 4: Jab → Cross → R Hook",
+      "moves": ["jab", "cross", "righthook"],
+    },
   ];
 
   @override
@@ -158,106 +171,108 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : errorMessage != null
-                    ? Center(
-                        child: Text(
-                          "Error: $errorMessage",
-                          textAlign: TextAlign.center,
+                ? Center(
+                    child: Text(
+                      "Error: $errorMessage",
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // LEFT BUTTONS
+                      Expanded(
+                        flex: 1,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () => _playSinglePunch(jabPath),
+                                child: const Text("Jab"),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () => _playSinglePunch(leftHookPath),
+                                child: const Text("L Hook"),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () =>
+                                    _playSinglePunch(leftUpperPath),
+                                child: const Text("L Upper"),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () => _playSinglePunch(leftBodyPath),
+                                child: const Text("L Body"),
+                              ),
+                            ),
+                          ],
                         ),
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // LEFT BUTTONS
-                          Expanded(
-                            flex: 1,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(jabPath),
-                                    child: const Text("Jab"),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(leftHookPath),
-                                    child: const Text("L Hook"),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(leftUpperPath),
-                                    child: const Text("L Upper"),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(leftBodyPath),
-                                    child: const Text("L Body"),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // CENTER BOXER
-                          Expanded(
-                            flex: 4,
-                            child: Center(
-                              child: VideoPlayer(_activeController),
-                            ),
-                          ),
-
-                          // RIGHT BUTTONS
-                          Expanded(
-                            flex: 1,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(crossPath),
-                                    child: const Text("Cross"),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(rightHookPath),
-                                    child: const Text("R Hook"),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(rightUpperPath),
-                                    child: const Text("R Upper"),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: 80,
-                                  child: ElevatedButton(
-                                    onPressed: () => _playSinglePunch(rightBodyPath),
-                                    child: const Text("R Body"),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                       ),
+
+                      // CENTER BOXER
+                      Expanded(
+                        flex: 4,
+                        child: Center(child: VideoPlayer(_activeController)),
+                      ),
+
+                      // RIGHT BUTTONS
+                      Expanded(
+                        flex: 1,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () => _playSinglePunch(crossPath),
+                                child: const Text("Cross"),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () =>
+                                    _playSinglePunch(rightHookPath),
+                                child: const Text("R Hook"),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () =>
+                                    _playSinglePunch(rightUpperPath),
+                                child: const Text("R Upper"),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: 80,
+                              child: ElevatedButton(
+                                onPressed: () =>
+                                    _playSinglePunch(rightBodyPath),
+                                child: const Text("R Body"),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
           GestureDetector(
             onTap: () {
@@ -274,7 +289,10 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                     ? "Tap to close combos list"
                     : "Tap to open scrollable combos list",
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -285,7 +303,10 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                 itemCount: comboList.length,
                 itemBuilder: (context, index) {
                   return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     child: ListTile(
                       title: Text(comboList[index]["name"]),
                       trailing: const Icon(Icons.play_arrow),
