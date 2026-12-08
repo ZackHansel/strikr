@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:strikr/features/auth/signup_page.dart';
 import 'package:strikr/navigation/app_routes.dart';
 import 'package:strikr/features/workouts/workouts_page.dart';

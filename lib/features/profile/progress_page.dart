@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ProgressPage extends StatefulWidget {
@@ -22,6 +22,7 @@ class _ProgressPageState extends State<ProgressPage> {
 
   Future<void> _loadProgress() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
 
     setState(() {
       _totalWorkouts = prefs.getInt('workouts_completed') ?? 0;
@@ -35,6 +36,7 @@ class _ProgressPageState extends State<ProgressPage> {
 
   Future<void> _addSampleData() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _weeklyWorkouts = [1.0, 2.0, 1.5, 3.0, 2.5, 4.0, 1.0];
       _totalWorkouts = 15;
@@ -47,6 +49,7 @@ class _ProgressPageState extends State<ProgressPage> {
     await prefs.setInt('workouts_completed', _totalWorkouts);
     await prefs.setInt('current_streak', _currentStreak);
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('📊 Sample progress data added!')),
     );

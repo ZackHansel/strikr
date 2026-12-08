@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CategoryPage extends StatefulWidget {
   const CategoryPage({super.key});
@@ -83,6 +83,13 @@ class _ScheduleTabState extends State<ScheduleTab> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
   List<Map<String, String>> scheduleList = [];
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _timeController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +177,7 @@ class _DietTabState extends State<DietTab> {
   final TextEditingController _carbsController = TextEditingController();
   final TextEditingController _fatController = TextEditingController();
 
-  List<Map<String, dynamic>> _foods = [];
+  final List<Map<String, dynamic>> _foods = [];
   int _totalCalories = 0;
   int _totalProtein = 0;
   int _totalCarbs = 0;
@@ -180,6 +187,16 @@ class _DietTabState extends State<DietTab> {
   static const int _dailyProteinGoal = 150;
   static const int _dailyCarbsGoal = 250;
   static const int _dailyFatGoal = 65;
+
+  @override
+  void dispose() {
+    _foodController.dispose();
+    _calorieController.dispose();
+    _proteinController.dispose();
+    _carbsController.dispose();
+    _fatController.dispose();
+    super.dispose();
+  }
 
   void _calculateTotals() {
     _totalCalories = 0;
@@ -233,6 +250,33 @@ class _DietTabState extends State<DietTab> {
     });
   }
 
+  Widget _buildMacroProgress(String label, int value, int goal, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('$value / $goal g'),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: (value / goal).clamp(0.0, 1.0),
+              minHeight: 8,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -268,6 +312,36 @@ class _DietTabState extends State<DietTab> {
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.grey[100],
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Daily Macros',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              _buildMacroProgress(
+                'Protein',
+                _totalProtein,
+                _dailyProteinGoal,
+                Colors.blue,
+              ),
+              _buildMacroProgress(
+                'Carbohydrates',
+                _totalCarbs,
+                _dailyCarbsGoal,
+                Colors.orange,
+              ),
+              _buildMacroProgress('Fat', _totalFat, _dailyFatGoal, Colors.pink),
             ],
           ),
         ),

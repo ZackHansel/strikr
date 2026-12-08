@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/boxing/boxing_trainer_page.dart';
 import '../features/workouts/workouts_page.dart';

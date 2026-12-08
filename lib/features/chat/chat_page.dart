@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ChatPage extends StatefulWidget {
@@ -33,8 +33,18 @@ class _ChatPageState extends State<ChatPage> {
     _loadMessages();
   }
 
+  @override
+  void dispose() {
+    _communityController.dispose();
+    _privateController.dispose();
+    _communityScroll.dispose();
+    _privateScroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadMessages() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       final savedCommunity = prefs.getStringList(_communityKey);
       if (savedCommunity != null) {
