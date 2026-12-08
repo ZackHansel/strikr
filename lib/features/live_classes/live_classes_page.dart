@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LiveClassesPage extends StatefulWidget {
@@ -23,6 +23,7 @@ class _LiveClassesPageState extends State<LiveClassesPage> {
 
   Future<void> _loadClasses() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       final saved = prefs.getStringList(_classesKey);
       if (saved != null) {
@@ -64,7 +65,7 @@ class _LiveClassesPageState extends State<LiveClassesPage> {
     final timeController = TextEditingController();
     final linkController = TextEditingController();
 
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('📹 Schedule New Class'),
@@ -141,7 +142,12 @@ class _LiveClassesPageState extends State<LiveClassesPage> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      titleController.dispose();
+      dateController.dispose();
+      timeController.dispose();
+      linkController.dispose();
+    });
   }
 
   void _deleteClass(Map<String, dynamic> classData, bool isUpcoming) {

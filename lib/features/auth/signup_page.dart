@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../navigation/main_screen.dart';
+import '../../navigation/app_routes.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -45,10 +45,7 @@ class _SignUpPageState extends State<SignUpPage> {
     }
 
     // ✅ Success — go straight to Main Page without waiting for SnackBar
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const MainScreen()),
-    );
+    Navigator.pushReplacementNamed(context, AppRoutes.main);
   }
 
   @override

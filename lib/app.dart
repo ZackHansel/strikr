@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 
+import 'navigation/app_routes.dart';
 import 'navigation/main_screen.dart';
 
 class MyApp extends StatelessWidget {
@@ -21,6 +23,7 @@ class MyApp extends StatelessWidget {
       supportedLocales: const [Locale('en')],
 
       home: const MainScreen(),
+      routes: {AppRoutes.main: (context) => const MainScreen()},
     );
   }
 }

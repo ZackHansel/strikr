@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'progress_page.dart';
@@ -37,6 +37,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _incrementWorkouts() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final today = DateTime.now();
     final todayOnly = DateTime(today.year, today.month, today.day);
 

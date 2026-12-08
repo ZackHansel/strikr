@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'signup_page.dart';
-import '../../navigation/main_screen.dart';
 
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
