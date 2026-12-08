@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 
 import 'navigation/app_routes.dart';
 import 'navigation/main_screen.dart';
+import 'theme/strikr_theme.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -11,10 +12,10 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Zenixx Fitness',
-      theme: ThemeData.light(),
-      darkTheme: ThemeData.dark(),
-      themeMode: ThemeMode.system,
+      title: 'Strikr',
+      theme: buildStrikrTheme(),
+      darkTheme: buildStrikrTheme(),
+      themeMode: ThemeMode.dark,
 
       localizationsDelegates: [
         GlobalMaterialLocalizations.delegate,

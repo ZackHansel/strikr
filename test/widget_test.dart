@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:strikr/features/auth/signup_page.dart';
-import 'package:strikr/navigation/app_routes.dart';
+import 'package:strikr/features/food/food_log_page.dart';
+import 'package:strikr/features/home/home_dashboard_page.dart';
+import 'package:strikr/features/workouts/gym_log_page.dart';
 import 'package:strikr/features/workouts/workouts_page.dart';
+import 'package:strikr/navigation/app_routes.dart';
 
 void main() {
   testWidgets('shows the available boxing workouts', (
@@ -37,5 +40,94 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Main route reached'), findsOneWidget);
+  });
+
+  testWidgets('Home shows feature links and live weekly activity', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+    final weeklyCount = ValueNotifier<int>(1);
+    var openedBoxing = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeDashboardPage(
+          weeklyActivityCount: weeklyCount,
+          onOpenBoxing: () => openedBoxing = true,
+          onOpenFood: () {},
+          onOpenGym: () {},
+          onOpenProfile: () {},
+          onOpenChat: () {},
+          onOpenLiveClasses: () {},
+          onOpenTools: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Boxing Trainer'), findsOneWidget);
+    expect(find.text('Food Log'), findsOneWidget);
+    expect(find.text('1 / 5 sessions'), findsOneWidget);
+    await tester.tap(find.text('Boxing Trainer'));
+    expect(openedBoxing, isTrue);
+    await tester.scrollUntilVisible(find.text('Gym Log'), 250);
+    expect(find.text('Gym Log'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    weeklyCount.dispose();
+  });
+
+  testWidgets('Food Log adds a meal and updates calorie totals', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: FoodLogPage()));
+    expect(find.text('Food Log'), findsOneWidget);
+    expect(find.text('0 / 2200'), findsOneWidget);
+
+    await tester.tap(find.text('Add meal'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Oatmeal');
+    await tester.enterText(find.byType(TextFormField).at(1), '300');
+    await tester.ensureVisible(find.text('Save meal'));
+    await tester.tap(find.text('Save meal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Oatmeal'), findsOneWidget);
+    expect(find.text('300 kcal'), findsOneWidget);
+    expect(find.text('300 / 2200'), findsOneWidget);
+  });
+
+  testWidgets('Gym Log records activity and launches a workout', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+    final activityCounts = <int>[];
+    var startedWorkout = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GymLogPage(
+          onStartWorkout: () => startedWorkout = true,
+          onActivityCountChanged: activityCounts.add,
+        ),
+      ),
+    );
+
+    expect(find.text('/ 5 sessions'), findsOneWidget);
+    await tester.tap(find.byTooltip('Add activity').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Push-ups');
+    await tester.tap(find.text('Save activity'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Push-ups'), findsOneWidget);
+    expect(find.text('3 sets  ·  10 reps'), findsOneWidget);
+    expect(activityCounts.last, 1);
+    await tester.tap(find.text('Start Workout'));
+    expect(startedWorkout, isTrue);
   });
 }

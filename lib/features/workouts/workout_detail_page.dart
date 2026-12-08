@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/strikr_theme.dart';
+import '../../widgets/fitness_ui.dart';
+
 class WorkoutDetailPage extends StatefulWidget {
   final String title;
   final int rounds;
@@ -31,24 +34,18 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   }
 
   Future<void> _startTimer() async {
-    setState(() {
-      _isRunning = true;
-    });
+    setState(() => _isRunning = true);
 
     while (_isRunning && _timeLeft > 0) {
       await Future.delayed(const Duration(seconds: 1));
-      if (!_isRunning || !mounted) return; // ✨ Fixed check here
-      setState(() {
-        _timeLeft--;
-      });
+      if (!_isRunning || !mounted) return;
+      setState(() => _timeLeft--);
     }
 
     if (_timeLeft == 0 && _currentRound < widget.rounds && _isRunning) {
       _startRest();
     } else if (_timeLeft == 0 && _currentRound >= widget.rounds) {
-      setState(() {
-        _isRunning = false;
-      });
+      setState(() => _isRunning = false);
       _showCompleteMessage();
     }
   }
@@ -61,10 +58,8 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
 
     while (_isResting && _timeLeft > 0) {
       await Future.delayed(const Duration(seconds: 1));
-      if (!_isResting || !mounted) return; // ✨ Fixed check here
-      setState(() {
-        _timeLeft--;
-      });
+      if (!_isResting || !mounted) return;
+      setState(() => _timeLeft--);
     }
 
     if (_timeLeft == 0 && _isResting) {
@@ -94,11 +89,11 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   }
 
   void _showCompleteMessage() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('🎉 Workout Complete!'),
-        content: const Text('Amazing work! You crushed it! 💪'),
+        title: const Text('Workout complete'),
+        content: const Text('Strong work. You finished every round.'),
         actions: [
           TextButton(
             onPressed: () {
@@ -113,106 +108,199 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   }
 
   String _formatTime(int seconds) {
-    int mins = seconds ~/ 60;
-    int secs = seconds % 60;
-    return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final totalSeconds = _isResting
+        ? widget.restSeconds
+        : widget.roundMinutes * 60;
+    final progress = totalSeconds == 0
+        ? 0.0
+        : (1 - (_timeLeft / totalSeconds)).clamp(0.0, 1.0).toDouble();
+    final accent = _isResting
+        ? StrikrColors.accentSecondary
+        : StrikrColors.accent;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        backgroundColor: _isResting ? Colors.green : Colors.deepPurple,
-        foregroundColor: Colors.white,
-      ),
-      body: Container(
-        color: _isResting ? Colors.green[50] : Colors.deepPurple[50],
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              _isResting ? '😌 REST' : '🔥 ROUND $_currentRound',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: _isResting ? Colors.green : Colors.deepPurple,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Round $_currentRound of ${widget.rounds}',
-              style: const TextStyle(fontSize: 16, color: Colors.black54),
-            ),
-            const SizedBox(height: 40),
-            Container(
-              width: 250,
-              height: 250,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: (_isResting ? Colors.green : Colors.deepPurple)
-                        .withValues(alpha: 0.3),
-                    blurRadius: 30,
-                    spreadRadius: 5,
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Text(
-                  _formatTime(_timeLeft),
-                  style: TextStyle(
-                    fontSize: 72,
-                    fontWeight: FontWeight.bold,
-                    color: _isResting ? Colors.green : Colors.deepPurple,
-                    fontFamily: 'monospace',
-                  ),
+      appBar: AppBar(title: Text(widget.title)),
+      body: FitnessScreenBackground(
+        child: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 26, 22, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    FitnessPill(
+                      label: _isResting ? 'RECOVER' : 'ROUND $_currentRound',
+                      icon: _isResting ? Icons.self_improvement : Icons.bolt,
+                      color: accent,
+                    ),
+                    const SizedBox(height: 15),
+                    Text(
+                      _isResting ? 'Catch your breath.' : 'Stay sharp.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: StrikrColors.textPrimary,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Round $_currentRound of ${widget.rounds}  ·  ${widget.roundMinutes} min rounds',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: StrikrColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    FitnessCard(
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: 218,
+                            width: 218,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SizedBox.expand(
+                                  child: CircularProgressIndicator(
+                                    value: progress,
+                                    strokeWidth: 10,
+                                    strokeCap: StrokeCap.round,
+                                    backgroundColor: StrikrColors.border,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      accent,
+                                    ),
+                                  ),
+                                ),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _formatTime(_timeLeft),
+                                      style: TextStyle(
+                                        color: StrikrColors.textPrimary,
+                                        fontSize: 53,
+                                        height: 1,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _isResting ? 'REST' : 'TIME LEFT',
+                                      style: const TextStyle(
+                                        color: StrikrColors.textSecondary,
+                                        fontSize: 10,
+                                        letterSpacing: 1.4,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 23),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Round $_currentRound / ${widget.rounds}',
+                                  style: const TextStyle(
+                                    color: StrikrColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${(progress * 100).round()}% complete',
+                                style: const TextStyle(
+                                  color: StrikrColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          FitnessProgressBar(
+                            value: progress,
+                            startColor: accent,
+                            endColor: StrikrColors.accentSecondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _isRunning ? _pauseTimer : _startTimer,
+                          icon: Icon(
+                            _isRunning
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          label: Text(_isRunning ? 'Pause' : 'Start round'),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 17,
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _resetTimer,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Reset'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: StrikrColors.textPrimary,
+                            side: const BorderSide(color: StrikrColors.border),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 17,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      _isResting
+                          ? 'Rest for ${widget.restSeconds} seconds before the next round.'
+                          : 'Keep your guard up and focus on clean technique.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: StrikrColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 60),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _isRunning ? _pauseTimer : _startTimer,
-                  icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow),
-                  label: Text(_isRunning ? 'Pause' : 'Start'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 40,
-                      vertical: 16,
-                    ),
-                    backgroundColor: _isResting
-                        ? Colors.green
-                        : Colors.deepPurple,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 24),
-                OutlinedButton.icon(
-                  onPressed: _resetTimer,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Reset'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 30,
-                      vertical: 16,
-                    ),
-                    side: const BorderSide(color: Colors.grey),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
