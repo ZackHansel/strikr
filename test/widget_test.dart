@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:strikr/features/boxing/boxing_trainer_page.dart';
 import 'package:strikr/features/auth/signup_page.dart';
 import 'package:strikr/features/food/food_log_page.dart';
 import 'package:strikr/features/home/home_dashboard_page.dart';
@@ -17,6 +18,50 @@ void main() {
     expect(find.text('Heavy Bag Session'), findsOneWidget);
     expect(find.text('Speed & Footwork'), findsOneWidget);
     expect(find.text('Full Body Cardio'), findsOneWidget);
+  });
+
+  testWidgets('Boxing Trainer keeps the video visible while controls scroll', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: BoxingTrainerPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Left Upper'), findsOneWidget);
+    expect(find.text('Left Body'), findsOneWidget);
+    expect(find.text('Right Upper'), findsOneWidget);
+    expect(find.text('Right Body'), findsOneWidget);
+    final videoStage = find.byKey(const Key('boxing-video-stage'));
+    expect(videoStage, findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('boxing-controls-scroll')),
+      const Offset(0, -700),
+    );
+    await tester.pumpAndSettle();
+
+    expect(videoStage, findsOneWidget);
+    expect(tester.getTopLeft(videoStage).dy, lessThan(400));
+  });
+
+  testWidgets('Boxing Trainer uses left-video-right layout on wide screens', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: BoxingTrainerPage()));
+    await tester.pumpAndSettle();
+
+    final leftPunch = tester.getCenter(find.text('Jab')).dx;
+    final videoCenter = tester
+        .getCenter(find.byKey(const Key('boxing-video-stage')))
+        .dx;
+    final rightPunch = tester.getCenter(find.text('Cross')).dx;
+    expect(leftPunch, lessThan(videoCenter));
+    expect(videoCenter, lessThan(rightPunch));
   });
 
   testWidgets('signup navigates to the registered main route', (
