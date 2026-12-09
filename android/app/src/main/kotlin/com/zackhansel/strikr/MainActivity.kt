@@ -1,4 +1,4 @@
-package com.example.strikr
+package com.zackhansel.strikr
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -23,6 +23,9 @@ dependencies:
   flutter_local_notifications: ^16.3.2
   flutter_unity_widget: ^2022.2.0
   cupertino_icons: ^1.0.8
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
 
 dev_dependencies:
   flutter_test:
