@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1082944520562",
+    "project_id": "strikr-350f5",
+    "storage_bucket": "strikr-350f5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1082944520562:android:135176b2feb85f822eddeb",
+        "android_client_info": {
+          "package_name": "com.zackhansel.strikr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCHDTIaKxUA1AegRqYu6v8B1aiD2gfv5Qc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
