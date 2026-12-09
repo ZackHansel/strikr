@@ -288,37 +288,13 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
     );
   }
 
-  Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const FitnessPill(label: 'STRIKR  •  BOXING', icon: Icons.bolt),
-        const SizedBox(height: 10),
-        const Text(
-          'Boxing Trainer',
-          style: TextStyle(
-            color: StrikrColors.textPrimary,
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.7,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Sharpen your technique, one punch at a time.',
-          style: TextStyle(color: StrikrColors.textSecondary, fontSize: 13),
-        ),
-      ],
-    );
-  }
-
   Widget _buildVideoCard() {
     return FitnessCard(
       key: const Key('boxing-video-stage'),
       padding: const EdgeInsets.all(9),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: AspectRatio(aspectRatio: 16 / 10, child: _buildVideoStage()),
+        child: AspectRatio(aspectRatio: 4 / 3, child: _buildVideoStage()),
       ),
     );
   }
@@ -547,14 +523,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 12),
-              _buildVideoCard(),
-            ],
-          ),
+          child: _buildVideoCard(),
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -614,8 +583,6 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeader(),
-          const SizedBox(height: 22),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

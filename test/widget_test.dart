@@ -29,12 +29,18 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: BoxingTrainerPage()));
     await tester.pumpAndSettle();
 
+    expect(find.text('Boxing Trainer'), findsNothing);
+    expect(find.text('Jab'), findsOneWidget);
+    expect(find.text('Left Hook'), findsOneWidget);
     expect(find.text('Left Upper'), findsOneWidget);
     expect(find.text('Left Body'), findsOneWidget);
+    expect(find.text('Cross'), findsOneWidget);
+    expect(find.text('Right Hook'), findsOneWidget);
     expect(find.text('Right Upper'), findsOneWidget);
     expect(find.text('Right Body'), findsOneWidget);
     final videoStage = find.byKey(const Key('boxing-video-stage'));
     expect(videoStage, findsOneWidget);
+    expect(tester.getTopLeft(videoStage).dy, lessThan(100));
 
     await tester.drag(
       find.byKey(const Key('boxing-controls-scroll')),
