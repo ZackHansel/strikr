@@ -6,7 +6,6 @@ import 'package:strikr/features/food/food_log_page.dart';
 import 'package:strikr/features/home/home_dashboard_page.dart';
 import 'package:strikr/features/workouts/gym_log_page.dart';
 import 'package:strikr/features/workouts/workouts_page.dart';
-import 'package:strikr/navigation/app_routes.dart';
 
 void main() {
   testWidgets('shows the available boxing workouts', (
@@ -70,27 +69,15 @@ void main() {
     expect(videoCenter, lessThan(rightPunch));
   });
 
-  testWidgets('signup navigates to the registered main route', (
+  testWidgets('signup rejects empty fields without contacting Firebase', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: const SignUpPage(),
-        routes: {
-          AppRoutes.main: (_) =>
-              const Scaffold(body: Text('Main route reached')),
-        },
-      ),
-    );
-
-    await tester.enterText(find.byType(TextField).at(0), 'Win');
-    await tester.enterText(find.byType(TextField).at(1), 'win@example.com');
-    await tester.enterText(find.byType(TextField).at(2), 'pass123');
-    await tester.enterText(find.byType(TextField).at(3), 'pass123');
+    await tester.pumpWidget(const MaterialApp(home: SignUpPage()));
+    await tester.ensureVisible(find.text('Sign Up'));
     await tester.tap(find.text('Sign Up'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Main route reached'), findsOneWidget);
+    expect(find.text('Please fill in all fields.'), findsOneWidget);
   });
 
   testWidgets('Home shows feature links and live weekly activity', (

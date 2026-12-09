@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 
+import 'features/auth/auth_gate.dart';
 import 'navigation/app_routes.dart';
 import 'navigation/main_screen.dart';
 import 'theme/strikr_theme.dart';
@@ -11,6 +13,8 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final useAndroidFirebaseAuth =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return MaterialApp(
       title: 'Strikr',
       theme: buildStrikrTheme(),
@@ -23,8 +27,12 @@ class MyApp extends StatelessWidget {
       ],
       supportedLocales: const [Locale('en')],
 
-      home: const MainScreen(),
-      routes: {AppRoutes.main: (context) => const MainScreen()},
+      home: useAndroidFirebaseAuth ? const AuthGate() : const MainScreen(),
+      routes: {
+        AppRoutes.main: (context) => useAndroidFirebaseAuth
+            ? const AuthGate()
+            : const MainScreen(),
+      },
     );
   }
 }

@@ -5,7 +5,9 @@ import 'progress_page.dart';
 import 'settings_page.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.onSignOut});
+
+  final VoidCallback? onSignOut;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -287,7 +289,7 @@ class _ProfilePageState extends State<ProfilePage> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () {},
+              onPressed: widget.onSignOut,
               icon: const Icon(Icons.logout, color: Colors.redAccent),
               label: const Text(
                 'Log Out',

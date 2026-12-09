@@ -12,7 +12,9 @@ import '../features/workouts/workouts_page.dart';
 import '../theme/strikr_theme.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  const MainScreen({super.key, this.onSignOut});
+
+  final VoidCallback? onSignOut;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -73,7 +75,7 @@ class _MainScreenState extends State<MainScreen> {
             onActivityCountChanged: (count) =>
                 _weeklyActivityCount.value = count,
           ),
-          const ProfilePage(),
+          ProfilePage(onSignOut: widget.onSignOut),
           const ChatPage(),
           const LiveClassesPage(),
           const CategoryPage(),
