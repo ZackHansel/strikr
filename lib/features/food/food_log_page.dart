@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/strikr_theme.dart';
 import '../../widgets/fitness_ui.dart';
+import 'calorie_goal_repository.dart';
 
 class FoodLogPage extends StatefulWidget {
   const FoodLogPage({super.key});
@@ -11,18 +12,83 @@ class FoodLogPage extends StatefulWidget {
 }
 
 class _FoodLogPageState extends State<FoodLogPage> {
-  static const int _calorieGoal = 2200;
-  static const int _proteinGoal = 150;
-  static const int _carbsGoal = 250;
-  static const int _fatGoal = 70;
+  static const List<int> _calorieGoalPresets = [1500, 1800, 2000, 2200, 2500];
+  static const int _customGoalOption = -1;
   static const List<String> _mealTypes = ['Breakfast', 'Lunch', 'Dinner'];
 
+  final CalorieGoalRepository _goalRepository = const CalorieGoalRepository();
   final List<_FoodEntry> _entries = [];
+  int _calorieGoal = CalorieGoalRepository.defaultGoal;
+  bool _isCustomGoal = false;
+  bool _isSavingGoal = false;
+  final TextEditingController _customGoalController = TextEditingController();
 
   int get _calories => _entries.fold(0, (sum, entry) => sum + entry.calories);
   int get _protein => _entries.fold(0, (sum, entry) => sum + entry.protein);
   int get _carbs => _entries.fold(0, (sum, entry) => sum + entry.carbs);
   int get _fat => _entries.fold(0, (sum, entry) => sum + entry.fat);
+  int get _proteinGoal => (_calorieGoal * 0.30 / 4).round();
+  int get _carbsGoal => (_calorieGoal * 0.45 / 4).round();
+  int get _fatGoal => (_calorieGoal * 0.25 / 9).round();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCalorieGoal();
+  }
+
+  @override
+  void dispose() {
+    _customGoalController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCalorieGoal() async {
+    final goal = await _goalRepository.loadGoal();
+    if (!mounted) return;
+    setState(() {
+      _calorieGoal = goal;
+      _isCustomGoal = !_calorieGoalPresets.contains(goal);
+      _customGoalController.text = goal.toString();
+    });
+  }
+
+  Future<void> _selectCalorieGoal(int? value) async {
+    if (value == null) return;
+    if (value == _customGoalOption) {
+      setState(() {
+        _isCustomGoal = true;
+        _customGoalController.text = _calorieGoal.toString();
+      });
+      return;
+    }
+    await _saveCalorieGoal(value, isCustom: false);
+  }
+
+  Future<void> _saveCustomCalorieGoal() async {
+    final goal = int.tryParse(_customGoalController.text.trim());
+    if (goal == null || goal < 500 || goal > 10000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a goal from 500 to 10000 kcal.')),
+      );
+      return;
+    }
+    await _saveCalorieGoal(goal, isCustom: true);
+  }
+
+  Future<void> _saveCalorieGoal(int goal, {required bool isCustom}) async {
+    setState(() => _isSavingGoal = true);
+    try {
+      await _goalRepository.saveGoal(goal);
+      if (!mounted) return;
+      setState(() {
+        _calorieGoal = goal;
+        _isCustomGoal = isCustom;
+      });
+    } finally {
+      if (mounted) setState(() => _isSavingGoal = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +104,8 @@ class _FoodLogPageState extends State<FoodLogPage> {
                   delegate: SliverChildListDelegate([
                     _buildHeader(),
                     const SizedBox(height: 22),
+                    _buildCalorieGoalSelector(),
+                    const SizedBox(height: 14),
                     _buildCaloriesCard(),
                     const SizedBox(height: 14),
                     _buildMacrosCard(),
@@ -142,6 +210,78 @@ class _FoodLogPageState extends State<FoodLogPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCalorieGoalSelector() {
+    return FitnessCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Daily calorie goal',
+            style: TextStyle(
+              color: StrikrColors.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          InputDecorator(
+            decoration: const InputDecoration(
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              border: OutlineInputBorder(),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                key: const Key('calorie-goal-selector'),
+                value: _isCustomGoal ? _customGoalOption : _calorieGoal,
+                isExpanded: true,
+                items: [
+                  for (final goal in _calorieGoalPresets)
+                    DropdownMenuItem(value: goal, child: Text('$goal kcal')),
+                  const DropdownMenuItem(
+                    value: _customGoalOption,
+                    child: Text('Custom goal'),
+                  ),
+                ],
+                onChanged: _isSavingGoal ? null : _selectCalorieGoal,
+              ),
+            ),
+          ),
+          if (_isCustomGoal) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('custom-calorie-goal'),
+                    controller: _customGoalController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Custom goal',
+                      suffixText: 'kcal',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: _isSavingGoal ? null : _saveCustomCalorieGoal,
+                  child: _isSavingGoal
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Save'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 

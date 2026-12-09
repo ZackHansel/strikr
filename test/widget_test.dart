@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:strikr/features/boxing/boxing_trainer_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:strikr/features/auth/signup_page.dart';
+import 'package:strikr/features/boxing/boxing_trainer_page.dart';
+import 'package:strikr/features/categories/category_page.dart';
 import 'package:strikr/features/food/food_log_page.dart';
 import 'package:strikr/features/home/home_dashboard_page.dart';
 import 'package:strikr/features/workouts/gym_log_page.dart';
@@ -18,6 +20,18 @@ void main() {
     expect(find.text('Speed & Footwork'), findsOneWidget);
     expect(find.text('Full Body Cardio'), findsOneWidget);
   });
+
+  testWidgets(
+    'category tools keep the requested chips without Diet Calculator',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const MaterialApp(home: CategoryPage()));
+
+      expect(find.text('Schedule'), findsOneWidget);
+      expect(find.text('BMI Calculator'), findsOneWidget);
+      expect(find.text('Nutrition Plan'), findsOneWidget);
+      expect(find.text('Diet Calculator'), findsNothing);
+    },
+  );
 
   testWidgets('Boxing Trainer keeps the video visible while controls scroll', (
     WidgetTester tester,
@@ -118,12 +132,14 @@ void main() {
   testWidgets('Food Log adds a meal and updates calorie totals', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() async => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(const MaterialApp(home: FoodLogPage()));
+    await tester.pumpAndSettle();
     expect(find.text('Food Log'), findsOneWidget);
-    expect(find.text('0 / 2200'), findsOneWidget);
+    expect(find.text('0 / 2000'), findsOneWidget);
 
     await tester.tap(find.text('Add meal'));
     await tester.pumpAndSettle();
@@ -135,7 +151,52 @@ void main() {
 
     expect(find.text('Oatmeal'), findsOneWidget);
     expect(find.text('300 kcal'), findsOneWidget);
-    expect(find.text('300 / 2200'), findsOneWidget);
+    expect(find.text('300 / 2000'), findsOneWidget);
+  });
+
+  testWidgets('Food Log updates calorie and macro goals from a preset', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: FoodLogPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('calorie-goal-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2500 kcal').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 / 2500'), findsOneWidget);
+    expect(find.text(' / 188 g'), findsOneWidget);
+    expect(find.text(' / 281 g'), findsOneWidget);
+    expect(find.text(' / 69 g'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getInt('food_log.daily_calorie_goal'), 2500);
+  });
+
+  testWidgets('Food Log saves a custom calorie goal', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: FoodLogPage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('calorie-goal-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom goal').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('custom-calorie-goal')), '1750');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 / 1750'), findsOneWidget);
+    expect(find.text('1750 kcal left'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getInt('food_log.daily_calorie_goal'), 1750);
   });
 
   testWidgets('Gym Log records activity and launches a workout', (
