@@ -1,0 +1,46 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && ('admin' in request.auth.token) && request.auth.token.admin == true; }
+    function isNotBanned(uid) {
+      let p = /databases/(default)/documents/chatBans/$(uid);
+      return !firestore.exists(p) || firestore.get(p).data.expiresAt == null
+        || firestore.get(p).data.expiresAt <= request.time;
+    }
+    function validImage() {
+      return request.resource != null && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+    function directMember(chatId) {
+      let p = /databases/(default)/documents/directChats/$(chatId);
+      return isAdmin() || (firestore.exists(p)
+        && request.auth.uid in firestore.get(p).data.participants);
+    }
+
+    match /chat_uploads/global/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == uid
+        && isNotBanned(request.auth.uid) && validImage();
+      allow update, delete: if false;
+    }
+
+    match /chat_uploads/support/{ownerUid}/{uploaderUid}/{fileName} {
+      function supportVisible() {
+        let p = /databases/(default)/documents/supportThreads/$(ownerUid);
+        return isAdmin() || (request.auth.uid == ownerUid && firestore.exists(p));
+      }
+      allow read: if signedIn() && supportVisible();
+      allow create: if signedIn() && request.auth.uid == uploaderUid
+        && isNotBanned(request.auth.uid) && supportVisible() && validImage();
+      allow update, delete: if false;
+    }
+
+    match /chat_uploads/direct/{chatId}/{uploaderUid}/{fileName} {
+      allow read: if signedIn() && directMember(chatId);
+      allow create: if signedIn() && request.auth.uid == uploaderUid
+        && isNotBanned(request.auth.uid) && directMember(chatId) && validImage();
+      allow update, delete: if false;
+    }
+  }
+}

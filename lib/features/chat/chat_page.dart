@@ -1,5 +1,14 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../theme/strikr_theme.dart';
+import 'chat_repository.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -9,455 +18,645 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  int _selectedTab = 0;
-  final TextEditingController _communityController = TextEditingController();
-  final TextEditingController _privateController = TextEditingController();
-  final ScrollController _communityScroll = ScrollController();
-  final ScrollController _privateScroll = ScrollController();
-
-  List<Map<String, dynamic>> _communityMessages = [];
-  List<Map<String, dynamic>> _privateMessages = [];
-
-  static const String _communityKey = 'chat_community';
-  static const String _privateKey = 'chat_private';
-  static const String _adminName = 'Admin';
-  String _currentUser = 'Guest';
+  final ChatRepository _repository = ChatRepository();
+  final ImagePicker _imagePicker = ImagePicker();
+  final List<String> _sectionTitles = const ['Public', 'Ask admin', 'Members'];
+  Timer? _adminHoldTimer;
+  int _selectedSection = 0;
   bool _isAdmin = false;
-
-  // ✨ CHANGE THIS TO YOUR OWN SECRET PASSWORD
-  static const String _adminPassword = 'Zack123four';
 
   @override
   void initState() {
     super.initState();
-    _loadMessages();
+    unawaited(_repository.ensureCurrentMemberProfile().catchError((_) {}));
+    unawaited(_loadAdminClaim());
   }
 
   @override
   void dispose() {
-    _communityController.dispose();
-    _privateController.dispose();
-    _communityScroll.dispose();
-    _privateScroll.dispose();
+    _adminHoldTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadMessages() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      final savedCommunity = prefs.getStringList(_communityKey);
-      if (savedCommunity != null) {
-        _communityMessages = savedCommunity.map((msg) {
-          final parts = msg.split('|||');
-          return {'name': parts[0], 'text': parts[1], 'time': parts[2]};
-        }).toList();
-      }
-
-      final savedPrivate = prefs.getStringList(_privateKey);
-      if (savedPrivate != null) {
-        _privateMessages = savedPrivate.map((msg) {
-          final parts = msg.split('|||');
-          return {'name': parts[0], 'text': parts[1], 'time': parts[2]};
-        }).toList();
-      }
-    });
+  Future<void> _loadAdminClaim() async {
+    try {
+      final result = await _repository.currentUser.getIdTokenResult();
+      if (mounted) setState(() => _isAdmin = result.claims?['admin'] == true);
+    } catch (_) {
+      // Chat remains available to signed-in members if claims are temporarily unavailable.
+    }
   }
 
-  Future<void> _saveMessages() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setStringList(
-      _communityKey,
-      _communityMessages
-          .map((m) => '${m['name']}|||${m['text']}|||${m['time']}')
-          .toList(),
-    );
-
-    await prefs.setStringList(
-      _privateKey,
-      _privateMessages
-          .map((m) => '${m['name']}|||${m['text']}|||${m['time']}')
-          .toList(),
-    );
+  void _startAdminHold(LongPressStartDetails _) {
+    _adminHoldTimer?.cancel();
+    _adminHoldTimer = Timer(const Duration(seconds: 3), _showAdminAccessPanel);
   }
 
-  void _sendCommunity() {
-    final text = _communityController.text.trim();
-    if (text.isEmpty) return;
-    final now = DateTime.now();
-    final time =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  void _cancelAdminHold(LongPressEndDetails _) => _adminHoldTimer?.cancel();
 
-    setState(() {
-      _communityMessages.add({
-        'name': _currentUser,
-        'text': text,
-        'time': time,
-      });
-    });
-    _communityController.clear();
-    _saveMessages();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_communityScroll.hasClients) {
-        _communityScroll.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  void _sendPrivate() {
-    final text = _privateController.text.trim();
-    if (text.isEmpty) return;
-    final now = DateTime.now();
-    final time =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-
-    setState(() {
-      _privateMessages.add({'name': _currentUser, 'text': text, 'time': time});
-    });
-    _privateController.clear();
-    _saveMessages();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_privateScroll.hasClients) {
-        _privateScroll.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  void _tryAdminLogin() {
-    showDialog(
+  Future<void> _showAdminAccessPanel() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.email == null) return;
+    final controller = TextEditingController();
+    final password = await showDialog<String>(
       context: context,
-      builder: (context) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('🔐 Admin Login'),
-          content: TextField(
-            controller: controller,
-            obscureText: true,
-            decoration: const InputDecoration(hintText: 'Enter password...'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (controller.text == _adminPassword) {
-                  setState(() {
-                    _isAdmin = true;
-                    _currentUser = _adminName;
-                  });
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('✅ Welcome, Admin!')),
-                  );
-                } else {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('❌ Wrong password')),
-                  );
-                }
-              },
-              child: const Text('Login'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildMessageBubble(Map<String, dynamic> msg, bool isMe) {
-    final isAdminMsg = msg['name'] == _adminName;
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        decoration: BoxDecoration(
-          color: isMe
-              ? Colors.deepPurple
-              : (isAdminMsg ? Colors.deepPurple[100] : Colors.grey[200]),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Admin access'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!isMe)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    msg['name'],
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: isAdminMsg ? Colors.deepPurple : Colors.black87,
-                    ),
-                  ),
-                  if (isAdminMsg)
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: Colors.deepPurple,
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
-                      ),
-                      child: const Text(
-                        'ADMIN',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            const SizedBox(height: 4),
-            Text(
-              msg['text'],
-              style: TextStyle(color: isMe ? Colors.white : Colors.black87),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              msg['time'],
-              style: TextStyle(
-                fontSize: 10,
-                color: isMe ? Colors.white70 : Colors.grey[600],
-              ),
+            Text('Verify ${user.email} to check its admin access.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Account password'),
+              onSubmitted: (value) => Navigator.pop(dialogContext, value),
             ),
           ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Verify')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || password == null || password.isEmpty) return;
+
+    try {
+      final credential = EmailAuthProvider.credential(email: user.email!, password: password);
+      await user.reauthenticateWithCredential(credential);
+      final hasAdminClaim = await _repository.refreshAdminClaim();
+      if (!mounted) return;
+      setState(() => _isAdmin = hasAdminClaim);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(hasAdminClaim
+              ? 'Admin access verified.'
+              : 'This account does not have the server-assigned admin role.'),
+        ),
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      final message = error.code == 'wrong-password' || error.code == 'invalid-credential'
+          ? 'The account password was not accepted.'
+          : 'Could not verify the account. ${error.message ?? error.code}';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not check admin access: $error')));
+    }
+  }
+
+  void _openThread({required String channel, required String id, required String title}) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ChatThreadScreen(
+          repository: _repository,
+          channel: channel,
+          conversationId: id,
+          title: title,
+          imagePicker: _imagePicker,
         ),
       ),
     );
   }
 
-  Widget _buildChatInput(
-    TextEditingController controller,
-    VoidCallback onSend,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  hintText: 'Type a message...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                ),
-                onSubmitted: (_) => onSend(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              decoration: const BoxDecoration(
-                color: Colors.deepPurple,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.send, color: Colors.white),
-                onPressed: onSend,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _openSupportThread() async {
+    try {
+      final id = await _repository.ensureSupportThread();
+      if (mounted) _openThread(channel: 'support', id: id, title: 'Message admin');
+    } catch (error) {
+      _showError('Could not open your private chat: $error');
+    }
+  }
+
+  Future<void> _openDirectThread(String otherUid, String otherName) async {
+    try {
+      final id = await _repository.getOrCreateDirectChat(otherUid);
+      if (mounted) _openThread(channel: 'direct', id: id, title: otherName);
+    } catch (error) {
+      _showError('Could not open the member chat: $error');
+    }
+  }
+
+  void _showError(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('💬 Community Chat'),
-        backgroundColor: Colors.deepPurple[50],
-        elevation: 0,
+        title: const Text('Chat'),
         actions: [
-          // ✨ ONLY YOU see this button when you long-press the title!
-          if (_isAdmin)
-            IconButton(
-              icon: const Icon(
-                Icons.admin_panel_settings,
-                color: Colors.deepPurple,
-              ),
-              onPressed: () {},
-              tooltip: 'Admin Mode Active',
+          Semantics(
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPressStart: _startAdminHold,
+              onLongPressEnd: _cancelAdminHold,
+              child: const SizedBox(width: 48, height: 56),
             ),
-          if (!_isAdmin)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: GestureDetector(
-                onLongPress: _tryAdminLogin,
-                child: const Icon(Icons.more_vert, color: Colors.transparent),
-              ),
-            ),
+          ),
         ],
       ),
       body: Column(
         children: [
-          // === TABS ===
-          Container(
-            color: Colors.white,
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: StrikrColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: StrikrColors.border),
+              ),
+              child: Row(
+                children: List.generate(_sectionTitles.length, (index) {
+                  final selected = _selectedSection == index;
+                  return Expanded(
+                    child: TextButton(
+                      onPressed: () => setState(() => _selectedSection = index),
+                      style: TextButton.styleFrom(
+                        backgroundColor: selected ? StrikrColors.surfaceRaised : Colors.transparent,
+                        foregroundColor: selected ? StrikrColors.accent : StrikrColors.textSecondary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: Text(_sectionTitles[index], maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _selectedSection,
               children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => setState(() => _selectedTab = 0),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: _selectedTab == 0
-                          ? Colors.deepPurple[50]
-                          : Colors.transparent,
-                    ),
-                    child: Text(
-                      '🌍 Everyone',
-                      style: TextStyle(
-                        color: _selectedTab == 0
-                            ? Colors.deepPurple
-                            : Colors.grey,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+                ChatMessagesPane(
+                  repository: _repository,
+                  channel: 'global',
+                  conversationId: 'global',
+                  imagePicker: _imagePicker,
                 ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => setState(() => _selectedTab = 1),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: _selectedTab == 1
-                          ? Colors.deepPurple[50]
-                          : Colors.transparent,
-                    ),
-                    child: Text(
-                      '✉️ Message Admin',
-                      style: TextStyle(
-                        color: _selectedTab == 1
-                            ? Colors.deepPurple
-                            : Colors.grey,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+                _isAdmin ? _supportInbox() : _supportEntry(),
+                _isAdmin ? _directInbox() : _memberDirectory(),
               ],
             ),
           ),
-          const Divider(height: 1),
-
-          // === CHAT AREA ===
-          Expanded(
-            child: _selectedTab == 0
-                ? _communityMessages.isEmpty
-                      ? const Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.chat_bubble_outline,
-                                size: 64,
-                                color: Colors.grey,
-                              ),
-                              SizedBox(height: 16),
-                              Text(
-                                'No messages yet. Be the first to say hello! 👋',
-                                style: TextStyle(color: Colors.grey),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.builder(
-                          controller: _communityScroll,
-                          reverse: true,
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _communityMessages.length,
-                          itemBuilder: (context, i) {
-                            final msg =
-                                _communityMessages[_communityMessages.length -
-                                    1 -
-                                    i];
-                            final isMe = msg['name'] == _currentUser;
-                            return _buildMessageBubble(msg, isMe);
-                          },
-                        )
-                : _privateMessages.isEmpty
-                ? const Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.email_outlined,
-                          size: 64,
-                          color: Colors.grey,
-                        ),
-                        SizedBox(height: 16),
-                        Text(
-                          'Send a private message to Admin ✉️',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _privateScroll,
-                    reverse: true,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _privateMessages.length,
-                    itemBuilder: (context, i) {
-                      final msg =
-                          _privateMessages[_privateMessages.length - 1 - i];
-                      final isMe = msg['name'] == _currentUser;
-                      return _buildMessageBubble(msg, isMe);
-                    },
-                  ),
-          ),
-
-          // === INPUT AREA ===
-          _selectedTab == 0
-              ? _buildChatInput(_communityController, _sendCommunity)
-              : _buildChatInput(_privateController, _sendPrivate),
         ],
       ),
     );
   }
+
+  Widget _supportEntry() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.support_agent_rounded, size: 48, color: StrikrColors.accent),
+                  const SizedBox(height: 12),
+                  const Text('Private chat with the Strikr admin', textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  const Text('Only you and the admin can read this conversation.',
+                      textAlign: TextAlign.center, style: TextStyle(color: StrikrColors.textSecondary)),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _openSupportThread,
+                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    label: const Text('Open private chat'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _supportInbox() => _conversationList(
+        stream: _repository.watchSupportThreads(admin: true),
+        emptyText: 'No member conversations yet.',
+        titleFor: (doc) => 'Member ${doc.id.substring(0, doc.id.length > 8 ? 8 : doc.id.length)}',
+        subtitleFor: (doc) => _lastMessage(doc.data()),
+        onTap: (doc) => _openThread(channel: 'support', id: doc.id, title: 'Member chat'),
+      );
+
+  Widget _directInbox() => _conversationList(
+        stream: _repository.watchDirectChats(admin: true),
+        emptyText: 'No one-to-one conversations yet.',
+        titleFor: (doc) {
+          final participants = List<String>.from(doc.data()['participants'] as List? ?? const []);
+          return 'Member conversation (${participants.map((id) => id.substring(0, id.length > 6 ? 6 : id.length)).join(' · ')})';
+        },
+        subtitleFor: (doc) => _lastMessage(doc.data()),
+        onTap: (doc) => _openThread(channel: 'direct', id: doc.id, title: 'Member conversation'),
+      );
+
+  Widget _conversationList({
+    required Stream<QuerySnapshot<Map<String, dynamic>>> stream,
+    required String emptyText,
+    required String Function(QueryDocumentSnapshot<Map<String, dynamic>>) titleFor,
+    required String Function(QueryDocumentSnapshot<Map<String, dynamic>>) subtitleFor,
+    required ValueChanged<QueryDocumentSnapshot<Map<String, dynamic>>> onTap,
+  }) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: stream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _errorState(snapshot.error);
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          final docs = snapshot.data?.docs ?? const [];
+          if (docs.isEmpty) return _emptyState(emptyText);
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: docs.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final doc = docs[index];
+              return Card(
+                child: ListTile(
+                  leading: const CircleAvatar(backgroundColor: StrikrColors.surfaceRaised,
+                      child: Icon(Icons.chat_bubble_outline_rounded, color: StrikrColors.accent)),
+                  title: Text(titleFor(doc), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(subtitleFor(doc), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => onTap(doc),
+                ),
+              );
+            },
+          );
+        },
+      );
+
+  Widget _memberDirectory() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _repository.watchMembers(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _errorState(snapshot.error);
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          final members = (snapshot.data?.docs ?? const [])
+              .where((doc) => doc.id != _repository.uid)
+              .toList();
+          if (members.isEmpty) return _emptyState('No other members are available yet.');
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: members.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final member = members[index];
+              final name = (member.data()['displayName'] as String?)?.trim();
+              final displayName = name == null || name.isEmpty ? 'Strikr member' : name;
+              return Card(
+                child: ListTile(
+                  leading: const CircleAvatar(backgroundColor: StrikrColors.surfaceRaised,
+                      child: Icon(Icons.person_outline_rounded, color: StrikrColors.accent)),
+                  title: Text(displayName),
+                  subtitle: const Text('Private one-to-one chat'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _openDirectThread(member.id, displayName),
+                ),
+              );
+            },
+          );
+        },
+      );
+
+  String _lastMessage(Map<String, dynamic> data) {
+    final text = data['lastMessage'] as String?;
+    return text == null || text.isEmpty ? 'No messages yet' : text;
+  }
+
+  Widget _emptyState(String message) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(message, textAlign: TextAlign.center,
+              style: const TextStyle(color: StrikrColors.textSecondary)),
+        ),
+      );
+
+  Widget _errorState(Object? error) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Could not load chats. Check your connection and Firebase rules.\n$error',
+              textAlign: TextAlign.center, style: const TextStyle(color: StrikrColors.textSecondary)),
+        ),
+      );
 }
-// ==== PROGRESS CHARTS PAGE ====
+
+class ChatThreadScreen extends StatelessWidget {
+  const ChatThreadScreen({
+    required this.repository,
+    required this.channel,
+    required this.conversationId,
+    required this.title,
+    required this.imagePicker,
+    super.key,
+  });
+
+  final ChatRepository repository;
+  final String channel;
+  final String conversationId;
+  final String title;
+  final ImagePicker imagePicker;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: ChatMessagesPane(
+          repository: repository,
+          channel: channel,
+          conversationId: conversationId,
+          imagePicker: imagePicker,
+        ),
+      );
+}
+
+class ChatMessagesPane extends StatefulWidget {
+  const ChatMessagesPane({
+    required this.repository,
+    required this.channel,
+    required this.conversationId,
+    required this.imagePicker,
+    super.key,
+  });
+
+  final ChatRepository repository;
+  final String channel;
+  final String conversationId;
+  final ImagePicker imagePicker;
+
+  @override
+  State<ChatMessagesPane> createState() => _ChatMessagesPaneState();
+}
+
+class _ChatMessagesPaneState extends State<ChatMessagesPane> {
+  final TextEditingController _controller = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendText() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    _controller.clear();
+    try {
+      await widget.repository.sendText(
+        channel: widget.channel,
+        conversationId: widget.conversationId,
+        text: text,
+      );
+    } catch (error) {
+      if (mounted) {
+        _controller.text = text;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message was not sent: $error')));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    if (_sending) return;
+    try {
+      final image = await widget.imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 82,
+      );
+      if (image == null || !mounted) return;
+      setState(() => _sending = true);
+      await widget.repository.sendPhoto(
+        channel: widget.channel,
+        conversationId: widget.conversationId,
+        image: image,
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo was not sent: $error')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: widget.repository.watchMessages(channel: widget.channel, conversationId: widget.conversationId),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('Could not load messages. Check your connection and Firebase rules.\n${snapshot.error}',
+                          textAlign: TextAlign.center, style: const TextStyle(color: StrikrColors.textSecondary)),
+                    ),
+                  );
+                }
+                if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+                final docs = snapshot.data?.docs ?? const [];
+                if (docs.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(widget.channel == 'global'
+                          ? 'Start the conversation.'
+                          : 'Your private conversation starts here.',
+                          textAlign: TextAlign.center, style: const TextStyle(color: StrikrColors.textSecondary)),
+                    ),
+                  );
+                }
+                return ListView.builder(
+                  reverse: true,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final doc = docs[index];
+                    final data = doc.data();
+                    final isMe = data['senderId'] == widget.repository.uid;
+                    return _MessageBubble(
+                      key: ValueKey(doc.id),
+                      data: data,
+                      isMe: isMe,
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          _composer(),
+        ],
+      );
+
+  Widget _composer() => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        decoration: const BoxDecoration(
+          color: StrikrColors.surface,
+          border: Border(top: BorderSide(color: StrikrColors.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Choose a photo',
+                onPressed: _sending ? null : _pickPhoto,
+                icon: const Icon(Icons.image_outlined, color: StrikrColors.accent),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 2000,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Write a message',
+                    counterText: '',
+                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                  onSubmitted: (_) => _sendText(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _sending ? null : _sendText,
+                icon: _sending
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.send_rounded),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({
+    required this.data,
+    required this.isMe,
+    super.key,
+  });
+
+  final Map<String, dynamic> data;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPhoto = data['type'] == 'photo';
+    final name = data['senderName'] as String? ?? 'Member';
+    final senderIsAdmin = data['senderRole'] == 'admin';
+    final timestamp = data['createdAt'];
+    final time = timestamp is Timestamp ? _formatTime(timestamp.toDate()) : '';
+    final color = isMe ? StrikrColors.surfaceRaised : StrikrColors.surface;
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        child: Card(
+          color: color,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: isMe ? StrikrColors.accent.withValues(alpha: 0.3) : StrikrColors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isMe)
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: StrikrColors.accent)),
+                        ),
+                      ),
+                    if (senderIsAdmin)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 6, bottom: 6),
+                        child: Text(
+                          'ADMIN',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: StrikrColors.accent),
+                        ),
+                      ),
+                  ],
+                ),
+                if (isPhoto)
+                  _ChatPhoto(path: data['photoPath'] as String? ?? '')
+                else
+                  Text(data['text'] as String? ?? '', style: const TextStyle(color: StrikrColors.textPrimary)),
+                if (time.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(time, style: const TextStyle(fontSize: 10, color: StrikrColors.textSecondary)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatTime(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+}
+
+class _ChatPhoto extends StatefulWidget {
+  const _ChatPhoto({required this.path});
+
+  final String path;
+
+  @override
+  State<_ChatPhoto> createState() => _ChatPhotoState();
+}
+
+class _ChatPhotoState extends State<_ChatPhoto> {
+  late Future<Uint8List?> _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytes = _loadPhoto(widget.path);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ChatPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) _bytes = _loadPhoto(widget.path);
+  }
+
+  Future<Uint8List?> _loadPhoto(String path) =>
+      path.isEmpty ? Future.value(null) : FirebaseStorage.instance.ref(path).getData(5 * 1024 * 1024);
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.path.isEmpty) return const Text('Photo unavailable');
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: FutureBuilder<Uint8List?>(
+        future: _bytes,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const SizedBox(width: 220, height: 120, child: Center(child: Text('Photo unavailable')));
+          if (!snapshot.hasData) return const SizedBox(width: 220, height: 160, child: Center(child: CircularProgressIndicator()));
+          return Image.memory(snapshot.data!, width: 260, fit: BoxFit.cover);
+        },
+      ),
+    );
+  }
+}

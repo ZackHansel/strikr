@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && ('admin' in request.auth.token) && request.auth.token.admin == true; }
+    function isNotBanned(uid) {
+      let p = /databases/$(database)/documents/chatBans/$(uid);
+      return !exists(p) || get(p).data.expiresAt == null || get(p).data.expiresAt <= request.time;
+    }
+    function canSend() { return signedIn() && isNotBanned(request.auth.uid); }
+    function validMessage(channel, conversationId) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['senderId', 'senderName', 'senderRole', 'type', 'text', 'createdAt'])
+        && d.keys().hasOnly(['senderId', 'senderName', 'senderRole', 'type', 'text', 'photoPath', 'createdAt'])
+        && d.senderId == request.auth.uid
+        && d.senderName is string && d.senderName.size() > 0 && d.senderName.size() <= 60
+        && d.senderRole == (('admin' in request.auth.token) && request.auth.token.admin == true ? 'admin' : 'member')
+        && d.createdAt == request.time
+        && ((d.type == 'text' && d.text is string && d.text.size() > 0 && d.text.size() <= 2000 && !('photoPath' in d))
+          || (d.type == 'photo' && d.text == '' && d.photoPath is string && d.photoPath.size() <= 512
+            && ((channel == 'global' && d.photoPath.matches('^chat_uploads/global/' + request.auth.uid + '/[^/]+$'))
+              || (channel == 'support' && d.photoPath.matches('^chat_uploads/support/' + conversationId + '/' + request.auth.uid + '/[^/]+$'))
+              || (channel == 'direct' && d.photoPath.matches('^chat_uploads/direct/' + conversationId + '/' + request.auth.uid + '/[^/]+$')))));
+    }
+    function isSupportMember(ownerUid) { return signedIn() && request.auth.uid == ownerUid; }
+    function canReadDirect(chatId) {
+      let p = /databases/$(database)/documents/directChats/$(chatId);
+      return isAdmin() || (signedIn() && exists(p) && request.auth.uid in get(p).data.participants);
+    }
+    function canWriteDirect(chatId) {
+      let p = /databases/$(database)/documents/directChats/$(chatId);
+      return canSend() && exists(p) && request.auth.uid in get(p).data.participants;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['displayName', 'createdAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 60;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /chatBans/{uid} {
+      allow read, write: if false;
+    }
+
+    match /globalMessages/{messageId} {
+      allow read: if signedIn();
+      allow create: if canSend() && validMessage('global', '');
+      allow update, delete: if false;
+    }
+
+    match /supportThreads/{ownerUid} {
+      allow read: if (isAdmin() || isSupportMember(ownerUid)) && resource.data.ownerUid == ownerUid;
+      allow create: if canSend() && isSupportMember(ownerUid)
+        && request.resource.data.keys().hasOnly(['ownerUid', 'type', 'createdAt', 'updatedAt', 'lastMessage', 'lastSenderId'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.type == 'support'
+        && request.resource.data.createdAt == request.time;
+      allow update: if canSend() && (isAdmin() || isSupportMember(ownerUid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt', 'lastMessage', 'lastSenderId']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() || isSupportMember(ownerUid);
+        allow create: if canSend() && (isAdmin() || isSupportMember(ownerUid)) && validMessage('support', ownerUid);
+        allow update, delete: if false;
+      }
+    }
+
+    match /directChats/{chatId} {
+      allow read: if (isAdmin() || (signedIn() && request.auth.uid in resource.data.participants))
+        && resource.data.type == 'direct'
+        && resource.data.participants is list
+        && resource.data.participants.size() == 2
+        && resource.data.participants[0] != resource.data.participants[1];
+      allow create: if canSend()
+        && request.resource.data.keys().hasOnly(['type', 'participants', 'createdAt', 'updatedAt', 'lastMessage', 'lastSenderId'])
+        && request.resource.data.type == 'direct'
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] != request.resource.data.participants[1]
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.createdAt == request.time;
+      allow update: if canSend() && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt', 'lastMessage', 'lastSenderId']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if canReadDirect(chatId);
+        allow create: if canWriteDirect(chatId) && validMessage('direct', chatId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}
