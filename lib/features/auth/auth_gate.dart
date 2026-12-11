@@ -26,7 +26,7 @@ class AuthGate extends StatelessWidget {
             backgroundColor: StrikrColors.background,
             body: Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(24),
                 child: Text(
                   'Could not check your sign-in status. '
                   'Check your connection and restart Strikr.',

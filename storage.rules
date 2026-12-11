@@ -18,6 +18,12 @@ service firebase.storage {
         && request.auth.uid in firestore.get(p).data.participants);
     }
 
+    match /profile_photos/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid && validImage();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     match /chat_uploads/global/{uid}/{fileName} {
       allow read: if signedIn();
       allow create: if signedIn() && request.auth.uid == uid

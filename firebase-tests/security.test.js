@@ -86,6 +86,63 @@ test('members and admins can read but cannot mutate messages or write bans', asy
   await assertFails(setDoc(doc(admin(), 'chatBans', 'member-a'), { expiresAt: null }));
 });
 
+test('public profiles exclude email and join dates; private account data is owner-only', async () => {
+  await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a'), {
+    displayName: 'Member A', age: 28, gender: 'Prefer not to say', heightCm: 170,
+    currentWeightKg: 70, badgeTitle: 'Beginner', updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(member('member-b'), 'users', 'member-a')));
+  await assertFails(setDoc(doc(member('member-a'), 'users', 'member-a'), {
+    displayName: 'Member A', email: 'private@example.com', joinedAt: Timestamp.now(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a', 'private', 'account'), {
+    joinedAt: Timestamp.now(),
+  }));
+  await assertSucceeds(getDoc(doc(member('member-a'), 'users', 'member-a', 'private', 'account')));
+  await assertFails(getDoc(doc(member('member-b'), 'users', 'member-a', 'private', 'account')));
+  await assertFails(setDoc(doc(member('member-b'), 'users', 'member-a', 'private', 'settings'), {
+    notificationsEnabled: false,
+  }));
+  await seed('users/legacy-user', {
+    displayName: 'Legacy member', createdAt: Timestamp.now(),
+  });
+  await assertFails(getDoc(doc(member('member-b'), 'users', 'legacy-user')));
+  await assertSucceeds(getDoc(doc(member('legacy-user'), 'users', 'legacy-user')));
+});
+
+test('weight and workout logs are readable by members and writable only by their owner', async () => {
+  await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a', 'weightLogs', 'w1'), {
+    weightKg: 70.5, loggedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(member('member-b'), 'users', 'member-a', 'weightLogs', 'w1')));
+  await assertFails(setDoc(doc(member('member-b'), 'users', 'member-a', 'weightLogs', 'w2'), {
+    weightKg: 65, loggedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a', 'workoutLogs', 'training1'), {
+    workoutName: 'Bag work', durationMinutes: 45, caloriesBurned: 320,
+    loggedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(member('member-b'), 'users', 'member-a', 'workoutLogs', 'training1')));
+  await assertFails(setDoc(doc(member('member-a'), 'users', 'member-a', 'workoutLogs', 'bad'), {
+    workoutName: 'Bag work', durationMinutes: 45, caloriesBurned: 99999,
+    loggedAt: serverTimestamp(),
+  }));
+});
+
+test('profile photos are readable to signed-in users and writable only by the owner', async () => {
+  const owner = storageFor('member-a');
+  await assertSucceeds(owner.ref('profile_photos/member-a/avatar.jpg').put(new Uint8Array([1, 2, 3]), {
+    contentType: 'image/jpeg',
+  }));
+  await assertFails(storageFor('member-b').ref('profile_photos/member-a/other.jpg').put(new Uint8Array([1, 2, 3]), {
+    contentType: 'image/jpeg',
+  }));
+  await assertFails(owner.ref('profile_photos/member-a/clip.mp4').put(new Uint8Array([1, 2, 3]), {
+    contentType: 'video/mp4',
+  }));
+});
+
 test('an active block prevents Firestore messages and Storage image uploads', async () => {
   await seed('chatBans/member-a', {
     uid: 'member-a', bannedBy: 'admin-user', bannedAt: Timestamp.now(),

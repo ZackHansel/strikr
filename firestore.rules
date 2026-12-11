@@ -32,15 +32,56 @@ service cloud.firestore {
       return canSend() && exists(p) && request.auth.uid in get(p).data.participants;
     }
 
+    function validPublicProfile(d, uid) {
+      return d.keys().hasOnly(['displayName', 'photoPath', 'badgeTitle', 'age', 'gender', 'heightCm', 'currentWeightKg', 'updatedAt'])
+        && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 60
+        && d.updatedAt == request.time
+        && (!('photoPath' in d) || (d.photoPath is string && d.photoPath.matches('^profile_photos/' + uid + '/[^/]+$')))
+        && (!('badgeTitle' in d) || d.badgeTitle in ['Beginner', 'Consistent', 'Dedicated', 'Champion', 'Legend'])
+        && (!('age' in d) || (d.age is int && d.age >= 13 && d.age <= 120))
+        && (!('gender' in d) || d.gender in ['Woman', 'Man', 'Non-binary', 'Prefer not to say'])
+        && (!('heightCm' in d) || (d.heightCm is number && d.heightCm >= 80 && d.heightCm <= 250))
+        && (!('currentWeightKg' in d) || (d.currentWeightKg is number && d.currentWeightKg >= 20 && d.currentWeightKg <= 350));
+    }
+
     match /users/{uid} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['displayName', 'createdAt'])
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() > 0
-        && request.resource.data.displayName.size() <= 60;
-      allow update: if false;
-      allow delete: if false;
+      // Public profile documents must never hold account email or join-date fields.
+      allow get, list: if signedIn() && (request.auth.uid == uid
+        || !resource.data.keys().hasAny(['email', 'createdAt', 'joinedAt']));
+      allow create: if signedIn() && request.auth.uid == uid && validPublicProfile(request.resource.data, uid);
+      allow update: if signedIn() && request.auth.uid == uid && validPublicProfile(request.resource.data, uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoPath', 'badgeTitle', 'age', 'gender', 'heightCm', 'currentWeightKg', 'updatedAt', 'createdAt']);
+      allow delete: if signedIn() && request.auth.uid == uid;
+
+      match /private/{document=**} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /weightLogs/{logId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['weightKg', 'loggedAt'])
+          && request.resource.data.weightKg is number
+          && request.resource.data.weightKg >= 20 && request.resource.data.weightKg <= 350
+          && request.resource.data.loggedAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /workoutLogs/{logId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['workoutName', 'durationMinutes', 'caloriesBurned', 'loggedAt'])
+          && request.resource.data.workoutName is string
+          && request.resource.data.workoutName.size() > 0 && request.resource.data.workoutName.size() <= 60
+          && request.resource.data.durationMinutes is int
+          && request.resource.data.durationMinutes >= 1 && request.resource.data.durationMinutes <= 1440
+          && request.resource.data.caloriesBurned is int
+          && request.resource.data.caloriesBurned >= 0 && request.resource.data.caloriesBurned <= 5000
+          && request.resource.data.loggedAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
     }
 
     match /chatBans/{uid} {

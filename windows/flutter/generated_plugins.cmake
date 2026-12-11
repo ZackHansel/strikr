@@ -3,10 +3,11 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  file_selector_windows
   firebase_core
   cloud_firestore
   firebase_auth
-  flutter_unity_widget
+  firebase_storage
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
