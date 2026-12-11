@@ -127,7 +127,7 @@ class ProfileRepository {
       'gender': gender != null && gender.isNotEmpty ? gender : FieldValue.delete(),
       'heightCm': heightCm ?? FieldValue.delete(),
       'currentWeightKg': weightKg ?? FieldValue.delete(),
-      'photoPath': ?photoPath,
+      if (photoPath != null) 'photoPath': photoPath,
     };
     final oldWeight = (previous['currentWeightKg'] as num?)?.toDouble();
     final existingWeightLogs = await _logs(user.uid, 'weightLogs').limit(1).get();

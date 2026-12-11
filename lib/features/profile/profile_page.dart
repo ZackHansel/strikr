@@ -714,17 +714,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     final oldPath = _photoPath;
-    var uploadedPath = _photoPath;
+    String? uploadedPath;
     var profileSaved = false;
     try {
-      if (_newPhoto != null) uploadedPath = await widget.repository.uploadPhoto(_newPhoto!);
+      if (_newPhoto != null) {
+        uploadedPath = await widget.repository.uploadPhoto(_newPhoto!);
+      }
       await widget.repository.updateProfile(
         displayName: _name.text,
         age: _age.text.trim().isEmpty ? null : int.parse(_age.text),
         gender: _gender,
         heightCm: _height.text.trim().isEmpty ? null : double.parse(_height.text),
         weightKg: _weight.text.trim().isEmpty ? null : double.parse(_weight.text),
-        photoPath: uploadedPath,
+        photoPath: _newPhoto == null ? null : uploadedPath,
       );
       profileSaved = true;
       if (_joinedAt != null) await widget.repository.updateJoinDate(_joinedAt!);

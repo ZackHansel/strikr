@@ -24,8 +24,6 @@ class _CategoryPageState extends State<CategoryPage> {
                 _buildTabButton("Schedule", 0),
                 const SizedBox(width: 10),
                 _buildTabButton("BMI Calculator", 1),
-                const SizedBox(width: 10),
-                _buildTabButton("Nutrition Plan", 2),
               ],
             ),
           ),
@@ -59,8 +57,6 @@ class _CategoryPageState extends State<CategoryPage> {
         return const ScheduleTab();
       case 1:
         return const BmiTab();
-      case 2:
-        return const NutritionPlanTab();
       default:
         return const SizedBox();
     }
@@ -174,9 +170,11 @@ class _BmiTabState extends State<BmiTab> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
             "BMI Calculator",
@@ -186,6 +184,7 @@ class _BmiTabState extends State<BmiTab> {
           TextField(
             controller: heightController,
             keyboardType: TextInputType.number,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             decoration: const InputDecoration(
               labelText: "Height (cm)",
               border: OutlineInputBorder(),
@@ -195,6 +194,7 @@ class _BmiTabState extends State<BmiTab> {
           TextField(
             controller: weightController,
             keyboardType: TextInputType.number,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             decoration: const InputDecoration(
               labelText: "Weight (kg)",
               border: OutlineInputBorder(),
