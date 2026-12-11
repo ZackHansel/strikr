@@ -93,7 +93,7 @@ class ProfileRepository {
       final displayName = user.displayName?.trim();
       await ref.set({
         'displayName': displayName == null || displayName.isEmpty
-            ? 'Strikr member'
+            ? 'Zenixx member'
             : displayName,
         'updatedAt': FieldValue.serverTimestamp(),
       });

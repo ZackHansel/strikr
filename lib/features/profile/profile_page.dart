@@ -29,7 +29,7 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     if (_repository.currentUser != null) {
       _repository.ensureOwnerProfile().catchError((Object error) {
-        debugPrint('Could not initialize Strikr profile: $error');
+        debugPrint('Could not initialize Zenixx profile: $error');
       });
     }
   }
@@ -127,7 +127,7 @@ class _ProfilePageState extends State<ProfilePage> {
     required DateTime? joinedAt,
   }) {
     final displayName = (profile['displayName'] as String?)?.trim();
-    final name = displayName == null || displayName.isEmpty ? 'Strikr member' : displayName;
+    final name = displayName == null || displayName.isEmpty ? 'Zenixx member' : displayName;
     final streak = _currentStreak(workouts);
     final badge = _badgeFor(streak);
     final calories = workouts.fold<int>(
@@ -443,7 +443,7 @@ class _ProfilePageState extends State<ProfilePage> {
           icon: Icons.lock_outline_rounded,
           paragraphs: [
             'Your email address, account join date, and settings are private to your account.',
-            'Signed-in Strikr members can see your name, profile photo, badge, age, gender, height, current weight, workout totals, and public charts.',
+            'Signed-in Zenixx members can see your name, profile photo, badge, age, gender, height, current weight, workout totals, and public charts.',
             'Only you can edit your profile, weight history, workout logs, and account settings.',
           ],
         ),
@@ -456,7 +456,7 @@ class _ProfilePageState extends State<ProfilePage> {
           paragraphs: [
             'Use Edit Profile to update your personal details and profile photo. Saving a new weight adds an entry to your weight history.',
             'Use Add workout log to record training minutes and calories. Your totals and charts update from Firestore.',
-            'For account access or safety concerns, contact the Strikr app administrator.',
+            'For account access or safety concerns, contact the Zenixx app administrator.',
           ],
         ),
       ));

@@ -112,7 +112,7 @@ class HomeDashboardPage extends StatelessWidget {
                     onTap: onOpenGym,
                   ),
                   const SizedBox(height: 25),
-                  const FitnessSectionHeader(title: 'Explore Strikr'),
+                  const FitnessSectionHeader(title: 'Explore Zenixx'),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -192,7 +192,7 @@ class _TopBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'STRIKR',
+                'ZENIXX',
                 style: TextStyle(
                   color: StrikrColors.textPrimary,
                   fontSize: 15,

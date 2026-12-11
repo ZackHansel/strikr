@@ -29,7 +29,7 @@ class AuthGate extends StatelessWidget {
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'Could not check your sign-in status. '
-                  'Check your connection and restart Strikr.',
+                  'Check your connection and restart Zenixx.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: StrikrColors.textPrimary),
                 ),

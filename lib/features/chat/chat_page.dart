@@ -224,7 +224,7 @@ class _ChatPageState extends State<ChatPage> {
                 children: [
                   const Icon(Icons.support_agent_rounded, size: 48, color: StrikrColors.accent),
                   const SizedBox(height: 12),
-                  const Text('Private chat with the Strikr admin', textAlign: TextAlign.center,
+                  const Text('Private chat with the Zenixx admin', textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   const Text('Only you and the admin can read this conversation.',
@@ -311,7 +311,7 @@ class _ChatPageState extends State<ChatPage> {
             itemBuilder: (context, index) {
               final member = members[index];
               final name = (member.data()['displayName'] as String?)?.trim();
-              final displayName = name == null || name.isEmpty ? 'Strikr member' : name;
+              final displayName = name == null || name.isEmpty ? 'Zenixx member' : name;
               return Card(
                 child: ListTile(
                   leading: const CircleAvatar(backgroundColor: StrikrColors.surfaceRaised,

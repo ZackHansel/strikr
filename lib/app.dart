@@ -16,7 +16,7 @@ class MyApp extends StatelessWidget {
     final useAndroidFirebaseAuth =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return MaterialApp(
-      title: 'Strikr',
+      title: 'Zenixx',
       theme: buildStrikrTheme(),
       darkTheme: buildStrikrTheme(),
       themeMode: ThemeMode.dark,
