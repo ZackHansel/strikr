@@ -54,6 +54,11 @@ void main() {
     final videoStage = find.byKey(const Key('boxing-video-stage'));
     expect(videoStage, findsOneWidget);
     expect(tester.getTopLeft(videoStage).dy, lessThan(100));
+    final leftPunchX = tester.getCenter(find.text('Jab')).dx;
+    final centerVideoX = tester.getCenter(videoStage).dx;
+    final rightPunchX = tester.getCenter(find.text('Cross')).dx;
+    expect(leftPunchX, lessThan(centerVideoX));
+    expect(centerVideoX, lessThan(rightPunchX));
 
     await tester.drag(
       find.byKey(const Key('boxing-page-scroll')),
@@ -114,6 +119,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('boxing-active-page-scroll')), findsOneWidget);
       expect(tester.getSize(videoStage).width, lessThanOrEqualTo(288));
+      expect(
+        tester.getBottomRight(find.byKey(const Key('boxing-end-training'))).dy,
+        lessThanOrEqualTo(568),
+      );
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byKey(const Key('boxing-pause-training')));

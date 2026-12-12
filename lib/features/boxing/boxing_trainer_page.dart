@@ -604,6 +604,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   Widget _buildPunchColumn(
     String heading,
     List<(String, String, IconData)> punches,
+    {bool compact = false},
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,20 +618,22 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
             letterSpacing: 1,
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: compact ? 5 : 10),
         for (var index = 0; index < punches.length; index++) ...[
           SizedBox(
             width: double.infinity,
-            height: 58,
+            height: compact ? 48 : 58,
             child: _PunchButton(
               label: punches[index].$1,
               icon: punches[index].$3,
+              compact: compact,
               onPressed: _controlsEnabled
                   ? () => _playSinglePunch(punches[index].$2)
                   : null,
             ),
           ),
-          if (index < punches.length - 1) const SizedBox(height: 9),
+          if (index < punches.length - 1)
+            SizedBox(height: compact ? 4 : 9),
         ],
       ],
     );
@@ -800,9 +803,9 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
 
   Widget _buildCompactActiveTrainer(double maxHeight, double maxWidth) {
     final dense = maxHeight < 560;
-    final videoHeightFactor = maxHeight < 420 ? 0.20 : dense ? 0.36 : 0.50;
+    final videoHeightFactor = maxHeight < 600 ? 0.29 : 0.38;
     final videoHeight = (maxHeight * videoHeightFactor)
-        .clamp(55.0, maxHeight * 0.55)
+        .clamp(120.0, maxHeight * 0.42)
         .toDouble();
     final stageContentWidth = (maxWidth - 50).clamp(100.0, 1200.0).toDouble();
     final stageContentHeight =
@@ -835,7 +838,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                 _buildRoundCard(compact: true, dense: dense),
                 SizedBox(height: dense ? 5 : 8),
                 _buildActiveComboCard(dense: dense),
-                SizedBox(height: dense ? 14 : 24),
+                SizedBox(height: dense ? 8 : 14),
                 _buildActiveActions(dense: dense),
               ],
             ),
@@ -891,25 +894,40 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: _buildVideoCard(),
+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+            child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: _buildPunchColumn(
+                        'LEFT',
+                        leftPunches,
+                        compact: true,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(flex: 5, child: _buildVideoCard()),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      flex: 2,
+                      child: _buildPunchColumn(
+                        'RIGHT',
+                        rightPunches,
+                        compact: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Column(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _buildPunchColumn('LEFT SIDE', leftPunches),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildPunchColumn('RIGHT SIDE', rightPunches),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 16),
                 _buildRoundCard(),
                 const SizedBox(height: 20),
@@ -953,10 +971,17 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildPunchColumn('LEFT SIDE', leftPunches)),
+              Expanded(
+                flex: 2,
+                child: _buildPunchColumn(
+                  'LEFT',
+                  leftPunches,
+                  compact: true,
+                ),
+              ),
               const SizedBox(width: 16),
               Expanded(
-                flex: 3,
+                flex: 6,
                 child: Column(
                   children: [
                     _buildVideoCard(),
@@ -966,7 +991,14 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                 ),
               ),
               const SizedBox(width: 16),
-              Expanded(child: _buildPunchColumn('RIGHT SIDE', rightPunches)),
+              Expanded(
+                flex: 2,
+                child: _buildPunchColumn(
+                  'RIGHT',
+                  rightPunches,
+                  compact: true,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 22),
@@ -1051,25 +1083,49 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
 }
 
 class _PunchButton extends StatelessWidget {
-  const _PunchButton({required this.label, required this.icon, this.onPressed});
+  const _PunchButton({
+    required this.label,
+    required this.icon,
+    this.compact = false,
+    this.onPressed,
+  });
 
   final String label;
   final IconData icon;
+  final bool compact;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final buttonStyle = OutlinedButton.styleFrom(
+      foregroundColor: StrikrColors.textPrimary,
+      backgroundColor: StrikrColors.surface,
+      side: const BorderSide(color: StrikrColors.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      padding: compact ? const EdgeInsets.symmetric(horizontal: 2) : null,
+      textStyle: TextStyle(
+        fontSize: compact ? 9 : 13,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    if (compact) {
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: buttonStyle,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      );
+    }
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 17),
       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: StrikrColors.textPrimary,
-        backgroundColor: StrikrColors.surface,
-        side: const BorderSide(color: StrikrColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-      ),
+      style: buttonStyle,
     );
   }
 }
