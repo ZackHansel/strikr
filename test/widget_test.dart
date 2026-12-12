@@ -79,7 +79,21 @@ void main() {
       expect(find.text('IN SESSION'), findsOneWidget);
       expect(find.text('03:00'), findsOneWidget);
       expect(find.byKey(const Key('boxing-controls-scroll')), findsNothing);
-      expect(find.byKey(const Key('boxing-active-combo-list')), findsOneWidget);
+      final videoStage = find.byKey(const Key('boxing-video-stage'));
+      final activeCombo = find.byKey(const Key('boxing-active-combo'));
+      expect(videoStage, findsOneWidget);
+      expect(tester.getSize(videoStage).height, greaterThan(250));
+      expect(activeCombo, findsOneWidget);
+      expect(find.byKey(const Key('boxing-active-combo-list')), findsNothing);
+      expect(
+        find.byKey(const Key('boxing-active-combo-name')),
+        findsOneWidget,
+      );
+      expect(find.text('NOW PLAYING'), findsOneWidget);
+      expect(
+        tester.getTopLeft(videoStage).dy,
+        lessThan(tester.getTopLeft(find.text('03:00')).dy),
+      );
       expect(find.text('Jab'), findsNothing);
       expect(find.text('Left Hook'), findsNothing);
       expect(find.text('Left Upper'), findsNothing);

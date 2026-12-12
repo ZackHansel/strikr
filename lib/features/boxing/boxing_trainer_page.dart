@@ -473,7 +473,10 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
               if (_isTraining) {
                 return constraints.maxWidth >= 900
                     ? _buildWideActiveTrainer()
-                    : _buildCompactActiveTrainer(constraints.maxHeight);
+                    : _buildCompactActiveTrainer(
+                        constraints.maxHeight,
+                        constraints.maxWidth,
+                      );
               }
               return constraints.maxWidth >= 900
                   ? _buildWideTrainer()
@@ -485,7 +488,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
     );
   }
 
-  Widget _buildVideoCard({double aspectRatio = 4 / 3}) {
+  Widget _buildVideoCard({double aspectRatio = 3 / 4}) {
     return FitnessCard(
       key: const Key('boxing-video-stage'),
       padding: const EdgeInsets.all(9),
@@ -572,10 +575,10 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                 ? 'VIDEO CLIP UNAVAILABLE  ·  $_videoNotice'
                 : _trainingCompleted
                 ? 'Training complete. Excellent work.'
+                : _isTraining
+                ? '3-minute round in progress'
                 : _selectedCombo != null
                 ? 'NOW PLAYING  ·  $_selectedCombo'
-                : _isTraining
-                ? 'Choosing your next combination…'
                 : _isPaused
                 ? 'PAUSED  ·  Ready to resume'
                 : 'CURRENT COMBO  ·  Ready when you are',
@@ -584,7 +587,12 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
               color: _trainingCompleted || _isTraining || _videoNotice != null
                   ? StrikrColors.accent
                   : StrikrColors.textSecondary,
-              fontSize: dense ? 10 : compact ? 11 : 12,
+              fontSize: dense
+                  ? 10
+                  : compact
+                  ? 11
+                  : 12,
+              height: 1.2,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -707,78 +715,49 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
     );
   }
 
-  Widget _buildActiveComboSection({bool dense = false}) {
+  Widget _buildActiveComboCard({bool dense = false}) {
     return FitnessCard(
-      key: const Key('boxing-active-combo-list'),
+      key: const Key('boxing-active-combo'),
       padding: EdgeInsets.symmetric(
-        horizontal: dense ? 8 : 11,
-        vertical: dense ? 6 : 9,
+        horizontal: dense ? 10 : 14,
+        vertical: dense ? 9 : 12,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'COMBO ROTATION',
-                  style: TextStyle(
+          Icon(
+            Icons.equalizer_rounded,
+            color: StrikrColors.accent,
+            size: dense ? 20 : 24,
+          ),
+          SizedBox(width: dense ? 9 : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _selectedCombo == null ? 'NEXT UP' : 'NOW PLAYING',
+                  style: const TextStyle(
                     color: StrikrColors.textSecondary,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1,
                   ),
                 ),
-              ),
-              Text(
-                '${comboList.length} drills',
-                style: const TextStyle(
-                  color: StrikrColors.accent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: dense ? 5 : 7),
-          GridView.count(
-            crossAxisCount: 2,
-            crossAxisSpacing: 7,
-            mainAxisSpacing: 7,
-            childAspectRatio: dense ? 4.5 : 3.8,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              for (final combo in comboList)
-                Container(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                  decoration: BoxDecoration(
-                    color: _selectedCombo == combo['name']
-                        ? StrikrColors.accent.withValues(alpha: 0.14)
-                        : StrikrColors.surfaceRaised,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _selectedCombo == combo['name']
-                          ? StrikrColors.accent.withValues(alpha: 0.6)
-                          : StrikrColors.border,
-                    ),
-                  ),
-                  child: Text(
-                    combo['name'] as String,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _selectedCombo == combo['name']
-                          ? StrikrColors.accent
-                          : StrikrColors.textPrimary,
-                      fontSize: dense ? 9 : 10,
-                      fontWeight: FontWeight.w700,
-                    ),
+                const SizedBox(height: 3),
+                Text(
+                  _selectedCombo ?? 'Choosing a random combo…',
+                  key: const Key('boxing-active-combo-name'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: StrikrColors.textPrimary,
+                    fontSize: dense ? 12 : 15,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -819,24 +798,28 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
     );
   }
 
-  Widget _buildCompactActiveTrainer(double maxHeight) {
+  Widget _buildCompactActiveTrainer(double maxHeight, double maxWidth) {
     final dense = maxHeight < 560;
-    final showVideo = maxHeight >= 360;
-    final videoHeight = showVideo
-        ? (maxHeight * (dense ? 0.20 : 0.29))
-              .clamp(dense ? 60.0 : 145.0, dense ? 110.0 : 220.0)
-              .toDouble()
-        : 0.0;
+    final videoHeightFactor = maxHeight < 420 ? 0.20 : dense ? 0.36 : 0.50;
+    final videoHeight = (maxHeight * videoHeightFactor)
+        .clamp(55.0, maxHeight * 0.55)
+        .toDouble();
+    final stageContentWidth = (maxWidth - 50).clamp(100.0, 1200.0).toDouble();
+    final stageContentHeight =
+        (videoHeight - (dense ? 4 : 8) - 18).clamp(50.0, 1200.0).toDouble();
+    final videoAspectRatio =
+        (stageContentWidth / stageContentHeight).clamp(0.6, 1.4).toDouble();
     return Column(
       children: [
-        if (showVideo)
-          SizedBox(
-            height: videoHeight,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(16, dense ? 4 : 8, 16, 0),
-              child: Center(child: _buildVideoCard()),
+        SizedBox(
+          height: videoHeight,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, dense ? 4 : 8, 16, 0),
+            child: Center(
+              child: _buildVideoCard(aspectRatio: videoAspectRatio),
             ),
           ),
+        ),
         Expanded(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
@@ -849,7 +832,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
               children: [
                 _buildRoundCard(compact: true, dense: dense),
                 SizedBox(height: dense ? 5 : 8),
-                _buildActiveComboSection(dense: dense),
+                _buildActiveComboCard(dense: dense),
                 const Spacer(),
                 _buildActiveActions(dense: dense),
               ],
@@ -867,7 +850,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
         children: [
           Expanded(
             flex: 3,
-            child: Center(child: _buildVideoCard(aspectRatio: 4 / 3)),
+            child: Center(child: _buildVideoCard()),
           ),
           const SizedBox(width: 18),
           Expanded(
@@ -876,7 +859,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
               children: [
                 _buildRoundCard(compact: true),
                 const SizedBox(height: 10),
-                _buildActiveComboSection(),
+                _buildActiveComboCard(),
                 const Spacer(),
                 _buildActiveActions(),
               ],
