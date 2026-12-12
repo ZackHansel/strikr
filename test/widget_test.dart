@@ -33,7 +33,7 @@ void main() {
     },
   );
 
-  testWidgets('Boxing Trainer keeps the video visible while controls scroll', (
+  testWidgets('Boxing Trainer keeps the video responsive while the page scrolls', (
     WidgetTester tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -56,13 +56,19 @@ void main() {
     expect(tester.getTopLeft(videoStage).dy, lessThan(100));
 
     await tester.drag(
-      find.byKey(const Key('boxing-controls-scroll')),
+      find.byKey(const Key('boxing-page-scroll')),
       const Offset(0, -700),
     );
     await tester.pumpAndSettle();
 
     expect(videoStage, findsOneWidget);
     expect(tester.getTopLeft(videoStage).dy, lessThan(400));
+
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('boxing-page-scroll')), findsOneWidget);
+    expect(tester.getSize(videoStage).width, lessThanOrEqualTo(288));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -78,7 +84,7 @@ void main() {
 
       expect(find.text('IN SESSION'), findsOneWidget);
       expect(find.text('03:00'), findsOneWidget);
-      expect(find.byKey(const Key('boxing-controls-scroll')), findsNothing);
+      expect(find.byKey(const Key('boxing-active-page-scroll')), findsOneWidget);
       final videoStage = find.byKey(const Key('boxing-video-stage'));
       final activeCombo = find.byKey(const Key('boxing-active-combo'));
       expect(videoStage, findsOneWidget);
@@ -102,6 +108,13 @@ void main() {
       expect(find.text('Right Hook'), findsNothing);
       expect(find.text('Right Upper'), findsNothing);
       expect(find.text('Right Body'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('boxing-active-page-scroll')), findsOneWidget);
+      expect(tester.getSize(videoStage).width, lessThanOrEqualTo(288));
+      expect(tester.takeException(), isNull);
 
       await tester.tap(find.byKey(const Key('boxing-pause-training')));
       await tester.pump();

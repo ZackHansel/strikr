@@ -809,19 +809,21 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
         (videoHeight - (dense ? 4 : 8) - 18).clamp(50.0, 1200.0).toDouble();
     final videoAspectRatio =
         (stageContentWidth / stageContentHeight).clamp(0.6, 1.4).toDouble();
-    return Column(
-      children: [
-        SizedBox(
-          height: videoHeight,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, dense ? 4 : 8, 16, 0),
-            child: Center(
-              child: _buildVideoCard(aspectRatio: videoAspectRatio),
+    return SingleChildScrollView(
+      key: const Key('boxing-active-page-scroll'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          SizedBox(
+            height: videoHeight,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, dense ? 4 : 8, 16, 0),
+              child: Center(
+                child: _buildVideoCard(aspectRatio: videoAspectRatio),
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(
               16,
               dense ? 5 : 8,
@@ -833,13 +835,13 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                 _buildRoundCard(compact: true, dense: dense),
                 SizedBox(height: dense ? 5 : 8),
                 _buildActiveComboCard(dense: dense),
-                const Spacer(),
+                SizedBox(height: dense ? 14 : 24),
                 _buildActiveActions(dense: dense),
               ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -883,16 +885,17 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       ('Right Upper', 'rightupper', Icons.north),
       ('Right Body', 'rightbody', Icons.south),
     ];
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: _buildVideoCard(),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            key: const Key('boxing-controls-scroll'),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+    return SingleChildScrollView(
+      key: const Key('boxing-page-scroll'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: _buildVideoCard(),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Column(
               children: [
                 Row(
@@ -924,8 +927,8 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
               ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
