@@ -635,6 +635,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final TextEditingController _height;
   late final TextEditingController _weight;
   String? _gender;
+  String _nutritionGoal = 'maintain';
+  bool _loadingNutritionGoal = true;
   DateTime? _joinedAt;
   String? _photoPath;
   XFile? _newPhoto;
@@ -657,6 +659,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ? savedJoinDate
             : widget.repository.currentUser?.metadata.creationTime;
     _photoPath = data['photoPath'] as String?;
+    _loadNutritionGoal();
+  }
+
+  Future<void> _loadNutritionGoal() async {
+    try {
+      final goal = await widget.repository.loadNutritionGoal();
+      if (!mounted) return;
+      setState(() {
+        _nutritionGoal = goal;
+        _loadingNutritionGoal = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingNutritionGoal = false);
+    }
   }
 
   @override
@@ -713,6 +729,36 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   const SizedBox(height: 12),
                   TextFormField(controller: _weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Current weight', suffixText: 'kg'), validator: (value) => _rangeDoubleError(value, 20, 350)),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    key: const Key('profile-nutrition-goal-selector'),
+                    initialValue: _nutritionGoal,
+                    decoration: const InputDecoration(
+                      labelText: 'Weight goal',
+                      prefixIcon: Icon(Icons.track_changes_outlined),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'maintain',
+                        child: Text('Maintain Weight · balanced meals'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'loss',
+                        child: Text('Lose Weight · lower-calorie meals'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'gain',
+                        child: Text('Gain Weight · higher-calorie meals'),
+                      ),
+                    ],
+                    onChanged: _loadingNutritionGoal || _saving
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _nutritionGoal = value);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 12),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_outlined, color: StrikrColors.accent),
@@ -722,7 +768,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     onTap: _saving ? null : _selectJoinDate,
                   ),
                   const SizedBox(height: 20),
-                  FilledButton.icon(onPressed: _saving ? null : _save, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined), label: Text(_saving ? 'Saving…' : 'Save profile')),
+                  FilledButton.icon(onPressed: _saving || _loadingNutritionGoal ? null : _save, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined), label: Text(_saving ? 'Saving…' : 'Save profile')),
                 ],
               ),
             ),
@@ -762,6 +808,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         gender: _gender,
         heightCm: _height.text.trim().isEmpty ? null : double.parse(_height.text),
         weightKg: _weight.text.trim().isEmpty ? null : double.parse(_weight.text),
+        nutritionGoal: _nutritionGoal,
         photoPath: _newPhoto == null ? null : uploadedPath,
       );
       profileSaved = true;

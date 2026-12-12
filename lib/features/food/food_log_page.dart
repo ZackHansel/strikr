@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/strikr_theme.dart';
 import '../../widgets/fitness_ui.dart';
 import 'calorie_goal_repository.dart';
+import 'nutrition_plan_page.dart';
 
 class FoodLogPage extends StatefulWidget {
   const FoodLogPage({super.key});
@@ -109,6 +110,17 @@ class _FoodLogPageState extends State<FoodLogPage> {
                     _buildCaloriesCard(),
                     const SizedBox(height: 14),
                     _buildMacrosCard(),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const Key('open-nutrition-plan'),
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const NutritionPlanPage(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Open Nutrition Plan'),
+                    ),
                     const SizedBox(height: 26),
                     Row(
                       children: [

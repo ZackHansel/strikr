@@ -28,7 +28,7 @@ void main() {
 
       expect(find.text('Schedule'), findsOneWidget);
       expect(find.text('BMI Calculator'), findsOneWidget);
-      expect(find.text('Nutrition Plan'), findsOneWidget);
+      expect(find.text('Nutrition Plan'), findsNothing);
       expect(find.text('Diet Calculator'), findsNothing);
     },
   );
@@ -223,6 +223,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Food Log'), findsOneWidget);
     expect(find.text('0 / 2000'), findsOneWidget);
+    expect(find.byKey(const Key('open-nutrition-plan')), findsOneWidget);
 
     await tester.tap(find.text('Add meal'));
     await tester.pumpAndSettle();

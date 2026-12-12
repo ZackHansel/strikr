@@ -111,6 +111,31 @@ test('public profiles exclude email and join dates; private account data is owne
   await assertSucceeds(getDoc(doc(member('legacy-user'), 'users', 'legacy-user')));
 });
 
+test('meal library is readable only by signed-in users and cannot be changed by app clients', async () => {
+  await seed('meals/meal-1', {
+    name: 'Balanced bowl', calories: 620, protein: 35, carbs: 70, fats: 18,
+    category: 'lunch', imageUrl: '',
+  });
+  await assertSucceeds(getDoc(doc(member('member-a'), 'meals', 'meal-1')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'meals', 'meal-1')));
+  await assertFails(setDoc(doc(member('member-a'), 'meals', 'meal-2'), {
+    name: 'Client write', calories: 600, protein: 30, carbs: 60, fats: 20,
+    category: 'dinner', imageUrl: '',
+  }));
+});
+
+test('nutrition goal and daily meal plans are private to their owner', async () => {
+  await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a', 'private', 'settings'), {
+    goal: 'loss',
+  }));
+  await assertSucceeds(getDoc(doc(member('member-a'), 'users', 'member-a', 'private', 'settings')));
+  await assertFails(getDoc(doc(member('member-b'), 'users', 'member-a', 'private', 'settings')));
+  await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a', 'private', 'nutritionPlans', 'days', '2026-12-12'), {
+    dayKey: '2026-12-12', goal: 'loss', meals: [],
+  }));
+  await assertFails(getDoc(doc(member('member-b'), 'users', 'member-a', 'private', 'nutritionPlans', 'days', '2026-12-12')));
+});
+
 test('weight and workout logs are readable by members and writable only by their owner', async () => {
   await assertSucceeds(setDoc(doc(member('member-a'), 'users', 'member-a', 'weightLogs', 'w1'), {
     weightKg: 70.5, loggedAt: serverTimestamp(),

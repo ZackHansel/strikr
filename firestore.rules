@@ -32,6 +32,12 @@ service cloud.firestore {
       return canSend() && exists(p) && request.auth.uid in get(p).data.participants;
     }
 
+    // The meal library is curated in Firebase Console; signed-in clients only read it.
+    match /meals/{mealId} {
+      allow get, list: if signedIn();
+      allow create, update, delete: if false;
+    }
+
     function validPublicProfile(d, uid) {
       return d.keys().hasOnly(['displayName', 'photoPath', 'badgeTitle', 'age', 'gender', 'heightCm', 'currentWeightKg', 'updatedAt'])
         && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 60

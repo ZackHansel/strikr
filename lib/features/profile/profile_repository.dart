@@ -66,6 +66,19 @@ class ProfileRepository {
     );
   }
 
+  Future<String> loadNutritionGoal() async {
+    final user = currentUser;
+    if (user == null) return 'maintain';
+    final snapshot = await profileRef(user.uid)
+        .collection('private')
+        .doc('settings')
+        .get();
+    final goal = snapshot.data()?['goal'];
+    return const ['maintain', 'loss', 'gain'].contains(goal)
+        ? goal as String
+        : 'maintain';
+  }
+
   Future<void> ensureOwnerProfile() async {
     final user = currentUser;
     if (user == null) throw StateError('Sign in to view your profile.');
@@ -114,6 +127,7 @@ class ProfileRepository {
     required String? gender,
     required double? heightCm,
     required double? weightKg,
+    String? nutritionGoal,
     String? photoPath,
   }) async {
     final user = currentUser;
@@ -132,6 +146,16 @@ class ProfileRepository {
     final oldWeight = (previous['currentWeightKg'] as num?)?.toDouble();
     final existingWeightLogs = await _logs(user.uid, 'weightLogs').limit(1).get();
     final batch = _db.batch()..set(ref, next, SetOptions(merge: true));
+    if (nutritionGoal != null) {
+      if (!const ['maintain', 'loss', 'gain'].contains(nutritionGoal)) {
+        throw ArgumentError.value(nutritionGoal, 'nutritionGoal');
+      }
+      batch.set(
+        ref.collection('private').doc('settings'),
+        {'goal': nutritionGoal},
+        SetOptions(merge: true),
+      );
+    }
     if (weightKg != null &&
         (existingWeightLogs.docs.isEmpty || oldWeight == null || (oldWeight - weightKg).abs() >= 0.05)) {
       batch.set(_logs(user.uid, 'weightLogs').doc(), {
