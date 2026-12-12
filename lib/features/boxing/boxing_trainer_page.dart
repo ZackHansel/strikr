@@ -803,26 +803,21 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
 
   Widget _buildCompactActiveTrainer(double maxHeight, double maxWidth) {
     final dense = maxHeight < 560;
-    final videoHeightFactor = maxHeight < 600 ? 0.29 : 0.38;
-    final videoHeight = (maxHeight * videoHeightFactor)
-        .clamp(120.0, maxHeight * 0.42)
-        .toDouble();
-    final stageContentWidth = (maxWidth - 50).clamp(100.0, 1200.0).toDouble();
-    final stageContentHeight =
-        (videoHeight - (dense ? 4 : 8) - 18).clamp(50.0, 1200.0).toDouble();
-    final videoAspectRatio =
-        (stageContentWidth / stageContentHeight).clamp(0.6, 1.4).toDouble();
+    final videoWidth =
+        ((maxWidth - 28).clamp(100.0, 1200.0) * 5 / 9).toDouble();
+    final videoTopPadding = dense ? 4.0 : 8.0;
+    final videoCardHeight = (videoWidth - 20) / (3 / 4) + 20;
     return SingleChildScrollView(
       key: const Key('boxing-active-page-scroll'),
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         children: [
           SizedBox(
-            height: videoHeight,
+            height: videoCardHeight + videoTopPadding,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(16, dense ? 4 : 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(0, videoTopPadding, 0, 0),
               child: Center(
-                child: _buildVideoCard(aspectRatio: videoAspectRatio),
+                child: SizedBox(width: videoWidth, child: _buildVideoCard()),
               ),
             ),
           ),

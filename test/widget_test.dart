@@ -84,16 +84,24 @@ void main() {
 
       await tester.pumpWidget(const MaterialApp(home: BoxingTrainerPage()));
       await tester.pumpAndSettle();
+      final videoStage = find.byKey(const Key('boxing-video-stage'));
+      final idleVideoSize = tester.getSize(videoStage);
       await tester.tap(find.text('Start training'));
       await tester.pump();
 
       expect(find.text('IN SESSION'), findsOneWidget);
       expect(find.text('03:00'), findsOneWidget);
       expect(find.byKey(const Key('boxing-active-page-scroll')), findsOneWidget);
-      final videoStage = find.byKey(const Key('boxing-video-stage'));
       final activeCombo = find.byKey(const Key('boxing-active-combo'));
       expect(videoStage, findsOneWidget);
-      expect(tester.getSize(videoStage).height, greaterThan(250));
+      expect(
+        tester.getSize(videoStage).width,
+        closeTo(idleVideoSize.width, 1),
+      );
+      expect(
+        tester.getSize(videoStage).height,
+        closeTo(idleVideoSize.height, 1),
+      );
       expect(activeCombo, findsOneWidget);
       expect(find.byKey(const Key('boxing-active-combo-list')), findsNothing);
       expect(
