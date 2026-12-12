@@ -168,6 +168,22 @@ test('profile photos are readable to signed-in users and writable only by the ow
   }));
 });
 
+test('tutorial videos are readable by signed-in users and cannot be uploaded by app clients', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.storage(`gs://${projectId}.appspot.com`)
+      .ref('tutorial_videos/boxing/attack/demo.mp4')
+      .put(new Uint8Array([1, 2, 3]), { contentType: 'video/mp4' });
+  });
+  await assertSucceeds(storageFor('member-a')
+    .ref('tutorial_videos/boxing/attack').listAll());
+  await assertFails(env.unauthenticatedContext()
+    .storage(`gs://${projectId}.appspot.com`)
+    .ref('tutorial_videos/boxing/attack').listAll());
+  await assertFails(storageFor('member-a')
+    .ref('tutorial_videos/strength/push-ups/new.mp4')
+    .put(new Uint8Array([1, 2, 3]), { contentType: 'video/mp4' }));
+});
+
 test('an active block prevents Firestore messages and Storage image uploads', async () => {
   await seed('chatBans/member-a', {
     uid: 'member-a', bannedBy: 'admin-user', bannedAt: Timestamp.now(),

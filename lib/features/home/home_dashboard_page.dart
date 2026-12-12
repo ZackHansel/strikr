@@ -6,9 +6,9 @@ import '../../widgets/fitness_ui.dart';
 
 class HomeDashboardPage extends StatelessWidget {
   final ValueListenable<int> weeklyActivityCount;
-  final VoidCallback onOpenBoxing;
-  final VoidCallback onOpenFood;
-  final VoidCallback onOpenGym;
+  final VoidCallback onOpenBoxingClasses;
+  final VoidCallback onOpenNutritionPlan;
+  final VoidCallback onOpenStrengthTraining;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenChat;
   final VoidCallback onOpenLiveClasses;
@@ -17,9 +17,9 @@ class HomeDashboardPage extends StatelessWidget {
   const HomeDashboardPage({
     super.key,
     required this.weeklyActivityCount,
-    required this.onOpenBoxing,
-    required this.onOpenFood,
-    required this.onOpenGym,
+    required this.onOpenBoxingClasses,
+    required this.onOpenNutritionPlan,
+    required this.onOpenStrengthTraining,
     required this.onOpenProfile,
     required this.onOpenChat,
     required this.onOpenLiveClasses,
@@ -86,30 +86,30 @@ class HomeDashboardPage extends StatelessWidget {
                         _WeeklyProgressCard(weeklyCount: count),
                   ),
                   const SizedBox(height: 25),
-                  const FitnessSectionHeader(title: 'Your training'),
+                  const FitnessSectionHeader(title: 'Start training'),
                   const SizedBox(height: 12),
                   _FeatureCard(
                     icon: Icons.sports_mma_rounded,
-                    title: 'Boxing Trainer',
-                    subtitle: 'Train with purpose',
-                    tag: 'MOVE',
-                    onTap: onOpenBoxing,
+                    title: 'Boxing Classes',
+                    subtitle: 'Attack, defense, and footwork',
+                    tag: 'LEARN',
+                    onTap: onOpenBoxingClasses,
                   ),
                   const SizedBox(height: 10),
                   _FeatureCard(
                     icon: Icons.restaurant_rounded,
-                    title: 'Food Log',
-                    subtitle: 'Build mindful habits',
+                    title: 'Nutrition Plan',
+                    subtitle: 'A goal-based meal plan for today',
                     tag: 'NOURISH',
-                    onTap: onOpenFood,
+                    onTap: onOpenNutritionPlan,
                   ),
                   const SizedBox(height: 10),
                   _FeatureCard(
                     icon: Icons.fitness_center_rounded,
-                    title: 'Gym Log',
-                    subtitle: 'Keep your strength moving',
-                    tag: 'LIFT',
-                    onTap: onOpenGym,
+                    title: 'Strength Training',
+                    subtitle: 'Push-ups, squats, and sit-ups',
+                    tag: 'BUILD',
+                    onTap: onOpenStrengthTraining,
                   ),
                   const SizedBox(height: 25),
                   const FitnessSectionHeader(title: 'Explore Zenixx'),

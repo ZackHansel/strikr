@@ -177,21 +177,23 @@ void main() {
     expect(find.text('Please fill in all fields.'), findsOneWidget);
   });
 
-  testWidgets('Home shows feature links and live weekly activity', (
+  testWidgets('Home shows new training cards and keeps weekly progress and Explore', (
     WidgetTester tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() async => tester.binding.setSurfaceSize(null));
     final weeklyCount = ValueNotifier<int>(1);
-    var openedBoxing = false;
+    var openedBoxingClasses = false;
+    var openedNutritionPlan = false;
+    var openedStrengthTraining = false;
 
     await tester.pumpWidget(
       MaterialApp(
         home: HomeDashboardPage(
           weeklyActivityCount: weeklyCount,
-          onOpenBoxing: () => openedBoxing = true,
-          onOpenFood: () {},
-          onOpenGym: () {},
+          onOpenBoxingClasses: () => openedBoxingClasses = true,
+          onOpenNutritionPlan: () => openedNutritionPlan = true,
+          onOpenStrengthTraining: () => openedStrengthTraining = true,
           onOpenProfile: () {},
           onOpenChat: () {},
           onOpenLiveClasses: () {},
@@ -200,13 +202,27 @@ void main() {
       ),
     );
 
-    expect(find.text('Boxing Trainer'), findsOneWidget);
-    expect(find.text('Food Log'), findsOneWidget);
+    expect(find.text('Your training'), findsNothing);
     expect(find.text('1 / 5 sessions'), findsOneWidget);
-    await tester.tap(find.text('Boxing Trainer'));
-    expect(openedBoxing, isTrue);
-    await tester.scrollUntilVisible(find.text('Gym Log'), 250);
-    expect(find.text('Gym Log'), findsOneWidget);
+    expect(find.text('Explore Zenixx'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Boxing Classes'), 250);
+    expect(find.text('Nutrition Plan'), findsOneWidget);
+    expect(find.text('Strength Training'), findsOneWidget);
+    expect(find.text('Boxing Trainer'), findsNothing);
+    expect(find.text('Food Log'), findsNothing);
+    expect(find.text('Gym Log'), findsNothing);
+
+    await tester.ensureVisible(find.text('Boxing Classes'));
+    await tester.tap(find.text('Boxing Classes'));
+    expect(openedBoxingClasses, isTrue);
+    await tester.ensureVisible(find.text('Nutrition Plan'));
+    await tester.tap(find.text('Nutrition Plan'));
+    expect(openedNutritionPlan, isTrue);
+    await tester.ensureVisible(find.text('Strength Training'));
+    await tester.tap(find.text('Strength Training'));
+    expect(openedStrengthTraining, isTrue);
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Live Classes'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     weeklyCount.dispose();

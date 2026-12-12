@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/boxing/boxing_trainer_page.dart';
+import '../features/boxing/boxing_classes_page.dart';
 import '../features/categories/category_page.dart';
 import '../features/chat/chat_page.dart';
 import '../features/food/food_log_page.dart';
+import '../features/food/nutrition_plan_page.dart';
 import '../features/home/home_dashboard_page.dart';
 import '../features/live_classes/live_classes_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/workouts/gym_log_page.dart';
+import '../features/workouts/strength_training_page.dart';
 import '../features/workouts/workouts_page.dart';
 import '../theme/strikr_theme.dart';
 
@@ -56,9 +59,24 @@ class _MainScreenState extends State<MainScreen> {
           children: [
             HomeDashboardPage(
               weeklyActivityCount: _weeklyActivityCount,
-              onOpenBoxing: () => _navigateTo(_boxing),
-              onOpenFood: () => _navigateTo(_food),
-              onOpenGym: () => _navigateTo(_gym),
+              onOpenBoxingClasses: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const BoxingClassesPage(),
+                ),
+              ),
+              onOpenNutritionPlan: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const NutritionPlanPage(),
+                ),
+              ),
+              onOpenStrengthTraining: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const StrengthTrainingPage(),
+                ),
+              ),
               onOpenProfile: () => _navigateTo(_profile),
               onOpenChat: () => Navigator.push<void>(
                 context,
