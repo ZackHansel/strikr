@@ -305,17 +305,53 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
             ]),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                _InfoTile(icon: Icons.cake_outlined, label: 'Age', value: _value(profile['age'], suffix: ' years')),
-                _InfoTile(icon: Icons.wc_outlined, label: 'Gender', value: _text(profile['gender'])),
-                _InfoTile(icon: Icons.height_rounded, label: 'Height', value: _value(profile['heightCm'], suffix: ' cm')),
-                _InfoTile(icon: Icons.monitor_weight_outlined, label: 'Weight', value: _value(currentWeight, suffix: ' kg')),
-                if (isOwner && joinedAt != null) _InfoTile(icon: Icons.event_outlined, label: 'Join date', value: _formatDate(joinedAt)),
+                Expanded(
+                  child: _InfoTile(
+                    icon: Icons.cake_outlined,
+                    label: 'Age',
+                    value: _value(profile['age'], suffix: ' years'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _InfoTile(
+                    icon: Icons.wc_outlined,
+                    label: 'Gender',
+                    value: _text(profile['gender']),
+                  ),
+                ),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _InfoTile(
+                    icon: Icons.height_rounded,
+                    label: 'Height',
+                    value: _value(profile['heightCm'], suffix: ' cm'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _InfoTile(
+                    icon: Icons.monitor_weight_outlined,
+                    label: 'Weight',
+                    value: _value(currentWeight, suffix: ' kg'),
+                  ),
+                ),
+              ],
+            ),
+            if (isOwner && joinedAt != null) ...[
+              const SizedBox(height: 8),
+              _InfoTile(
+                icon: Icons.event_outlined,
+                label: 'Join date',
+                value: _formatDate(joinedAt),
+              ),
+            ],
           ],
         ),
       );
@@ -773,7 +809,7 @@ class _InfoTile extends StatelessWidget {
   final String value;
   @override
   Widget build(BuildContext context) => Container(
-        width: 145,
+        width: double.infinity,
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(color: StrikrColors.surfaceRaised, borderRadius: BorderRadius.circular(15), border: Border.all(color: StrikrColors.border)),
         child: Row(children: [
