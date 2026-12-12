@@ -65,6 +65,45 @@ void main() {
     expect(tester.getTopLeft(videoStage).dy, lessThan(400));
   });
 
+  testWidgets(
+    'active boxing training hides punch buttons and pause restores them',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const MaterialApp(home: BoxingTrainerPage()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start training'));
+      await tester.pump();
+
+      expect(find.text('IN SESSION'), findsOneWidget);
+      expect(find.text('03:00'), findsOneWidget);
+      expect(find.byKey(const Key('boxing-controls-scroll')), findsNothing);
+      expect(find.byKey(const Key('boxing-active-combo-list')), findsOneWidget);
+      expect(find.text('Jab'), findsNothing);
+      expect(find.text('Left Hook'), findsNothing);
+      expect(find.text('Left Upper'), findsNothing);
+      expect(find.text('Left Body'), findsNothing);
+      expect(find.text('Cross'), findsNothing);
+      expect(find.text('Right Hook'), findsNothing);
+      expect(find.text('Right Upper'), findsNothing);
+      expect(find.text('Right Body'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('boxing-pause-training')));
+      await tester.pump();
+
+      expect(find.text('PAUSED'), findsOneWidget);
+      expect(find.text('Jab'), findsOneWidget);
+      expect(find.text('Cross'), findsOneWidget);
+      expect(find.text('Left Hook'), findsOneWidget);
+      expect(find.text('Left Upper'), findsOneWidget);
+      expect(find.text('Left Body'), findsOneWidget);
+      expect(find.text('Right Hook'), findsOneWidget);
+      expect(find.text('Right Upper'), findsOneWidget);
+      expect(find.text('Right Body'), findsOneWidget);
+    },
+  );
+
   testWidgets('Boxing Trainer uses left-video-right layout on wide screens', (
     WidgetTester tester,
   ) async {

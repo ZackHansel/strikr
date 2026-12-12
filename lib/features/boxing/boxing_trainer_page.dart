@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -18,8 +19,10 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   VideoPlayerController? _activeController;
   VideoPlayerController? _nextController;
   bool _isLoading = true;
-  String? _errorMessage;
+  String? _startupError;
+  String? _videoNotice;
   bool _isTraining = false;
+  bool _isPaused = false;
   bool _trainingCompleted = false;
   int _secondsRemaining = 180;
   Timer? _roundTimer;
@@ -28,6 +31,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   int? _lastRandomComboIndex;
   final Random _random = Random();
   String? _selectedCombo;
+  final Map<String, Future<String?>> _storageUrlCache = {};
 
   static const int _roundDuration = 180;
 
@@ -40,6 +44,18 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   final String rightUpperPath = 'assets/boxing_videos/rightupper.mp4';
   final String leftBodyPath = 'assets/boxing_videos/leftbody.mp4';
   final String rightBodyPath = 'assets/boxing_videos/rightbody.mp4';
+
+  // Optional Firebase Storage objects; each falls back to its matching asset.
+  static const Map<String, String> _storageVideoPaths = {
+    'jab': 'boxing_videos/jab.mp4',
+    'cross': 'boxing_videos/cross.mp4',
+    'lefthook': 'boxing_videos/lefthook.mp4',
+    'righthook': 'boxing_videos/righthook.mp4',
+    'leftupper': 'boxing_videos/leftupper.mp4',
+    'rightupper': 'boxing_videos/rightupper.mp4',
+    'leftbody': 'boxing_videos/leftbody.mp4',
+    'rightbody': 'boxing_videos/rightbody.mp4',
+  };
 
   final List<Map<String, dynamic>> comboList = [
     {
@@ -78,11 +94,11 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       await active.play();
       if (!mounted) return;
       setState(() => _isLoading = false);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = error.toString();
+        _startupError = 'The preview video could not be loaded.';
       });
     }
   }
@@ -113,46 +129,158 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   Future<bool> _playNewVideo(
     String videoPath, {
     bool loop = false,
+    bool isNetworkUrl = false,
     required int generation,
   }) async {
     final oldNext = _nextController;
-    if (oldNext == null || !mounted || generation != _playbackGeneration) {
+    if (!mounted || generation != _playbackGeneration) {
       return false;
     }
-    await oldNext.dispose();
+    if (oldNext != null && !identical(oldNext, _activeController)) {
+      await _disposeController(oldNext);
+    }
     if (!mounted || generation != _playbackGeneration) return false;
 
-    final incoming = VideoPlayerController.asset(videoPath);
+    _nextController = null;
+    final incoming = isNetworkUrl
+        ? VideoPlayerController.networkUrl(Uri.parse(videoPath))
+        : VideoPlayerController.asset(videoPath);
     _nextController = incoming;
     try {
       await incoming.initialize();
       if (!mounted || generation != _playbackGeneration) {
-        await incoming.dispose();
+        await _disposeController(incoming);
         return false;
       }
       await incoming.setLooping(loop);
+      await incoming.play();
+      if (!mounted || generation != _playbackGeneration) {
+        await _disposeController(incoming);
+        return false;
+      }
       final outgoing = _activeController;
       setState(() {
         _activeController = incoming;
         _nextController = outgoing;
+        _videoNotice = null;
       });
-      await incoming.play();
       return mounted && generation == _playbackGeneration;
-    } catch (error) {
+    } catch (_) {
+      await _disposeController(incoming);
       if (mounted && generation == _playbackGeneration) {
-        setState(() => _errorMessage = error.toString());
+        if (identical(_nextController, incoming)) _nextController = null;
+        setState(() => _videoNotice = 'That video source is unavailable.');
+        await _restoreSpareController(generation);
       }
       return false;
     }
   }
 
-  Future<bool> _waitForVideoEnd(int generation) async {
+  Future<void> _restoreSpareController(int generation) async {
+    if (!mounted || generation != _playbackGeneration || _nextController != null) {
+      return;
+    }
+    final spare = VideoPlayerController.asset(idlePath);
+    try {
+      await spare.initialize();
+      if (!mounted || generation != _playbackGeneration) {
+        await _disposeController(spare);
+        return;
+      }
+      await spare.setLooping(true);
+      _nextController = spare;
+    } catch (_) {
+      await _disposeController(spare);
+    }
+  }
+
+  Future<void> _disposeController(VideoPlayerController controller) async {
+    try {
+      await controller.dispose();
+    } catch (_) {
+      // A failed or unregistered platform player must not crash the trainer.
+    }
+  }
+
+  Future<String?> _getStorageUrl(String moveName) {
+    final storagePath = _storageVideoPaths[moveName];
+    if (storagePath == null) return Future.value(null);
+    return _storageUrlCache.putIfAbsent(moveName, () async {
+      try {
+        return await FirebaseStorage.instance.ref(storagePath).getDownloadURL();
+      } catch (_) {
+        // Keep the bundled clip available when Firebase Storage is offline,
+        // unconfigured, or does not contain this optional object.
+        return null;
+      }
+    });
+  }
+
+  Future<bool> _playMove(String moveName, int generation) async {
+    final storageUrl = await _getStorageUrl(moveName);
+    if (!mounted || generation != _playbackGeneration) return false;
+    if (storageUrl != null) {
+      final started = await _playNewVideo(
+        storageUrl,
+        isNetworkUrl: true,
+        generation: generation,
+      );
+      if (started &&
+          await _waitForVideoEnd(
+            generation,
+            timeout: const Duration(seconds: 5),
+          )) {
+        return true;
+      }
+    }
+    if (!mounted || generation != _playbackGeneration) return false;
+
+    final started = await _playNewVideo(
+      _getVideoPath(moveName),
+      generation: generation,
+    );
+    if (started &&
+        await _waitForVideoEnd(
+          generation,
+          timeout: const Duration(seconds: 5),
+        )) {
+      return true;
+    }
+    if (!mounted || generation != _playbackGeneration) return false;
+    if (mounted) {
+      setState(() => _videoNotice = 'The ${_moveLabel(moveName)} clip is unavailable.');
+    }
+    return false;
+  }
+
+  String _moveLabel(String moveName) {
+    return switch (moveName) {
+      'jab' => 'Jab',
+      'cross' => 'Cross',
+      'lefthook' => 'Left Hook',
+      'righthook' => 'Right Hook',
+      'leftupper' => 'Left Upper',
+      'rightupper' => 'Right Upper',
+      'leftbody' => 'Left Body',
+      'rightbody' => 'Right Body',
+      _ => 'boxing move',
+    };
+  }
+
+  Future<bool> _waitForVideoEnd(
+    int generation, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
     final controller = _activeController;
     if (controller == null || !controller.value.isInitialized) return false;
+    if (controller.value.hasError) return false;
     final completer = Completer<bool>();
     late VoidCallback listener;
     listener = () {
       if (!mounted || generation != _playbackGeneration) {
+        controller.removeListener(listener);
+        if (!completer.isCompleted) completer.complete(false);
+      } else if (controller.value.hasError) {
         controller.removeListener(listener);
         if (!completer.isCompleted) completer.complete(false);
       } else if (controller.value.position >= controller.value.duration) {
@@ -161,13 +289,23 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       }
     };
     controller.addListener(listener);
-    return completer.future;
+    return completer.future.timeout(
+      timeout,
+      onTimeout: () {
+        controller.removeListener(listener);
+        return false;
+      },
+    );
   }
 
-  Future<void> _playSinglePunch(String path) async {
+  Future<void> _playSinglePunch(String moveName) async {
     final generation = ++_playbackGeneration;
-    if (!await _playNewVideo(path, generation: generation)) return;
-    if (!await _waitForVideoEnd(generation)) return;
+    if (!await _playMove(moveName, generation)) {
+      if (mounted && generation == _playbackGeneration) {
+        await _playNewVideo(idlePath, loop: true, generation: generation);
+      }
+      return;
+    }
     await _playNewVideo(idlePath, loop: true, generation: generation);
   }
 
@@ -175,10 +313,8 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
     final generation = ++_playbackGeneration;
     setState(() => _selectedCombo = name);
     for (final move in moves) {
-      if (!await _playNewVideo(_getVideoPath(move), generation: generation)) {
-        return false;
-      }
-      if (!await _waitForVideoEnd(generation)) return false;
+      if (generation != _playbackGeneration) return false;
+      if (!await _playMove(move, generation)) continue;
     }
     if (!await _playNewVideo(idlePath, loop: true, generation: generation)) {
       return false;
@@ -191,38 +327,82 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
 
   void _toggleTraining() {
     if (_isTraining) {
-      _stopTraining();
+      _pauseTraining();
       return;
     }
+    if (_isPaused) {
+      _resumeTraining();
+      return;
+    }
+    _startTraining();
+  }
+
+  void _startTraining() {
     final session = ++_trainingGeneration;
     _playbackGeneration++;
     _roundTimer?.cancel();
     setState(() {
       _isTraining = true;
+      _isPaused = false;
       _trainingCompleted = false;
       _secondsRemaining = _roundDuration;
       _selectedCombo = null;
     });
+    _startRoundTimer();
+    unawaited(_runRandomComboLoop(session));
+  }
+
+  void _startRoundTimer() {
+    _roundTimer?.cancel();
     _roundTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
+      if (!_isTraining) return;
       if (_secondsRemaining <= 1) {
         timer.cancel();
         _roundTimer = null;
         _trainingGeneration++;
-        _playbackGeneration++;
+        final generation = ++_playbackGeneration;
+        _activeController?.pause();
         setState(() {
           _secondsRemaining = 0;
           _isTraining = false;
+          _isPaused = false;
           _trainingCompleted = true;
           _selectedCombo = null;
         });
+        unawaited(
+          _playNewVideo(idlePath, loop: true, generation: generation),
+        );
       } else {
         setState(() => _secondsRemaining--);
       }
     });
+  }
+
+  void _pauseTraining() {
+    _roundTimer?.cancel();
+    _roundTimer = null;
+    _trainingGeneration++;
+    _playbackGeneration++;
+    _activeController?.pause();
+    setState(() {
+      _isTraining = false;
+      _isPaused = true;
+    });
+  }
+
+  void _resumeTraining() {
+    final session = ++_trainingGeneration;
+    _playbackGeneration++;
+    setState(() {
+      _isTraining = true;
+      _isPaused = false;
+      _trainingCompleted = false;
+    });
+    _startRoundTimer();
     unawaited(_runRandomComboLoop(session));
   }
 
@@ -240,22 +420,28 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
         List<String>.from(combo['moves'] as List),
         combo['name'] as String,
       );
-      if (!completed) return;
+      if (!completed) {
+        if (!mounted || !_isTraining || session != _trainingGeneration) return;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
   }
 
-  void _stopTraining() {
+  void _endTraining() {
     _roundTimer?.cancel();
     _roundTimer = null;
     _trainingGeneration++;
-    _playbackGeneration++;
+    final generation = ++_playbackGeneration;
+    _activeController?.pause();
     if (mounted) {
       setState(() {
         _isTraining = false;
+        _isPaused = false;
         _trainingCompleted = false;
         _selectedCombo = null;
       });
     }
+    unawaited(_playNewVideo(idlePath, loop: true, generation: generation));
   }
 
   String get _formattedTime {
@@ -268,8 +454,12 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   void dispose() {
     _roundTimer?.cancel();
     _playbackGeneration++;
-    _activeController?.dispose();
-    _nextController?.dispose();
+    final active = _activeController;
+    final next = _nextController;
+    if (active != null) unawaited(_disposeController(active));
+    if (next != null && !identical(next, active)) {
+      unawaited(_disposeController(next));
+    }
     super.dispose();
   }
 
@@ -279,35 +469,44 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
       body: SafeArea(
         child: FitnessScreenBackground(
           child: LayoutBuilder(
-            builder: (context, constraints) => constraints.maxWidth >= 900
-                ? _buildWideTrainer()
-                : _buildCompactTrainer(),
+            builder: (context, constraints) {
+              if (_isTraining) {
+                return constraints.maxWidth >= 900
+                    ? _buildWideActiveTrainer()
+                    : _buildCompactActiveTrainer(constraints.maxHeight);
+              }
+              return constraints.maxWidth >= 900
+                  ? _buildWideTrainer()
+                  : _buildCompactTrainer();
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _buildVideoCard() {
+  Widget _buildVideoCard({double aspectRatio = 4 / 3}) {
     return FitnessCard(
       key: const Key('boxing-video-stage'),
       padding: const EdgeInsets.all(9),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: AspectRatio(aspectRatio: 4 / 3, child: _buildVideoStage()),
+        child: AspectRatio(aspectRatio: aspectRatio, child: _buildVideoStage()),
       ),
     );
   }
 
-  Widget _buildRoundCard() {
+  Widget _buildRoundCard({bool compact = false, bool dense = false}) {
     final progress = 1 - (_secondsRemaining / _roundDuration);
     final status = _isTraining
         ? 'IN SESSION'
+        : _isPaused
+        ? 'PAUSED'
         : _trainingCompleted
         ? 'COMPLETED'
         : '3 MIN ROUND';
     return FitnessCard(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(dense ? 8 : compact ? 12 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -328,24 +527,26 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
                 label: status,
                 icon: _isTraining
                     ? Icons.circle
+                    : _isPaused
+                    ? Icons.pause_circle_outline
                     : _trainingCompleted
                     ? Icons.check_circle_outline
                     : Icons.schedule,
-                color: _isTraining || _trainingCompleted
+                color: _isTraining || _isPaused || _trainingCompleted
                     ? StrikrColors.accentSecondary
                     : null,
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: dense ? 4 : compact ? 6 : 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 _formattedTime,
-                style: const TextStyle(
+                style: TextStyle(
                   color: StrikrColors.textPrimary,
-                  fontSize: 34,
+                  fontSize: dense ? 26 : compact ? 30 : 34,
                   height: 1,
                   fontWeight: FontWeight.w800,
                 ),
@@ -360,23 +561,30 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          FitnessProgressBar(value: progress),
-          const SizedBox(height: 12),
+          SizedBox(height: dense ? 5 : compact ? 8 : 12),
+          FitnessProgressBar(
+            value: progress,
+            height: dense ? 5 : compact ? 7 : 9,
+          ),
+          SizedBox(height: dense ? 5 : compact ? 8 : 12),
           Text(
-            _trainingCompleted
+            _videoNotice != null
+                ? 'VIDEO CLIP UNAVAILABLE  ·  $_videoNotice'
+                : _trainingCompleted
                 ? 'Training complete. Excellent work.'
                 : _selectedCombo != null
                 ? 'NOW PLAYING  ·  $_selectedCombo'
                 : _isTraining
                 ? 'Choosing your next combination…'
+                : _isPaused
+                ? 'PAUSED  ·  Ready to resume'
                 : 'CURRENT COMBO  ·  Ready when you are',
             key: const Key('boxing-current-combo'),
             style: TextStyle(
-              color: _trainingCompleted || _isTraining
+              color: _trainingCompleted || _isTraining || _videoNotice != null
                   ? StrikrColors.accent
                   : StrikrColors.textSecondary,
-              fontSize: 12,
+              fontSize: dense ? 10 : compact ? 11 : 12,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -421,7 +629,7 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
   }
 
   bool get _controlsEnabled =>
-      !_isLoading && _errorMessage == null && !_isTraining;
+      !_isLoading && !_isTraining;
 
   Widget _buildComboSection() {
     return Column(
@@ -485,23 +693,196 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
     return SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
-        onPressed: _isLoading || _errorMessage != null ? null : _toggleTraining,
+        onPressed: _isLoading ? null : _toggleTraining,
         icon: Icon(
-          _isTraining ? Icons.stop_circle_outlined : Icons.play_arrow_rounded,
+          Icons.play_arrow_rounded,
         ),
-        label: Text(_isTraining ? 'Stop training' : 'Start training'),
+        label: Text(_isPaused ? 'Resume training' : 'Start training'),
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(58),
-          backgroundColor: _isTraining
-              ? StrikrColors.surfaceRaised
-              : StrikrColors.accent,
-          foregroundColor: _isTraining
-              ? StrikrColors.textPrimary
-              : StrikrColors.backgroundDeep,
-          side: _isTraining
-              ? const BorderSide(color: StrikrColors.border)
-              : BorderSide.none,
+          backgroundColor: StrikrColors.accent,
+          foregroundColor: StrikrColors.backgroundDeep,
         ),
+      ),
+    );
+  }
+
+  Widget _buildActiveComboSection({bool dense = false}) {
+    return FitnessCard(
+      key: const Key('boxing-active-combo-list'),
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 8 : 11,
+        vertical: dense ? 6 : 9,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'COMBO ROTATION',
+                  style: TextStyle(
+                    color: StrikrColors.textSecondary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              Text(
+                '${comboList.length} drills',
+                style: const TextStyle(
+                  color: StrikrColors.accent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: dense ? 5 : 7),
+          GridView.count(
+            crossAxisCount: 2,
+            crossAxisSpacing: 7,
+            mainAxisSpacing: 7,
+            childAspectRatio: dense ? 4.5 : 3.8,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (final combo in comboList)
+                Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  decoration: BoxDecoration(
+                    color: _selectedCombo == combo['name']
+                        ? StrikrColors.accent.withValues(alpha: 0.14)
+                        : StrikrColors.surfaceRaised,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _selectedCombo == combo['name']
+                          ? StrikrColors.accent.withValues(alpha: 0.6)
+                          : StrikrColors.border,
+                    ),
+                  ),
+                  child: Text(
+                    combo['name'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _selectedCombo == combo['name']
+                          ? StrikrColors.accent
+                          : StrikrColors.textPrimary,
+                      fontSize: dense ? 9 : 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveActions({bool dense = false}) {
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('boxing-pause-training'),
+            onPressed: _pauseTraining,
+            icon: const Icon(Icons.pause_rounded),
+            label: const Text('Pause'),
+            style: FilledButton.styleFrom(
+              minimumSize: Size.fromHeight(dense ? 40 : 48),
+              backgroundColor: StrikrColors.accent,
+              foregroundColor: StrikrColors.backgroundDeep,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton.icon(
+            key: const Key('boxing-end-training'),
+            onPressed: _endTraining,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('End training'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: Size.fromHeight(dense ? 40 : 48),
+              foregroundColor: StrikrColors.textPrimary,
+              side: const BorderSide(color: StrikrColors.border),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactActiveTrainer(double maxHeight) {
+    final dense = maxHeight < 560;
+    final showVideo = maxHeight >= 360;
+    final videoHeight = showVideo
+        ? (maxHeight * (dense ? 0.20 : 0.29))
+              .clamp(dense ? 60.0 : 145.0, dense ? 110.0 : 220.0)
+              .toDouble()
+        : 0.0;
+    return Column(
+      children: [
+        if (showVideo)
+          SizedBox(
+            height: videoHeight,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, dense ? 4 : 8, 16, 0),
+              child: Center(child: _buildVideoCard()),
+            ),
+          ),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              dense ? 5 : 8,
+              16,
+              dense ? 6 : 10,
+            ),
+            child: Column(
+              children: [
+                _buildRoundCard(compact: true, dense: dense),
+                SizedBox(height: dense ? 5 : 8),
+                _buildActiveComboSection(dense: dense),
+                const Spacer(),
+                _buildActiveActions(dense: dense),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWideActiveTrainer() {
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Center(child: _buildVideoCard(aspectRatio: 4 / 3)),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            flex: 2,
+            child: Column(
+              children: [
+                _buildRoundCard(compact: true),
+                const SizedBox(height: 10),
+                _buildActiveComboSection(),
+                const Spacer(),
+                _buildActiveActions(),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -627,24 +1008,45 @@ class _BoxingTrainerPageState extends State<BoxingTrainerPage> {
         ),
       );
     }
-    if (_errorMessage != null) {
+    final controller = _activeController;
+    if (controller == null || !controller.value.isInitialized) {
       return ColoredBox(
         color: StrikrColors.backgroundDeep,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Text(
-              'Unable to load the boxing video.\n$_errorMessage',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: StrikrColors.textSecondary),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.videocam_off_outlined,
+                  color: StrikrColors.textSecondary,
+                  size: 28,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _startupError ??
+                      'Video unavailable. The workout controls remain available.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: StrikrColors.textSecondary),
+                ),
+              ],
             ),
           ),
         ),
       );
     }
-    final controller = _activeController;
-    if (controller == null || !controller.value.isInitialized) {
-      return const ColoredBox(color: StrikrColors.backgroundDeep);
+    if (controller.value.hasError) {
+      return const ColoredBox(
+        color: StrikrColors.backgroundDeep,
+        child: Center(
+          child: Text(
+            'This clip could not be played. Trying another source…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: StrikrColors.textSecondary),
+          ),
+        ),
+      );
     }
     return ColoredBox(
       color: StrikrColors.backgroundDeep,
